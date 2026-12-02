@@ -1,3 +1,4 @@
+#![allow(clippy::print_stderr, clippy::print_stdout)] // xtask is a developer CLI
 //! Developer tasks: import-gitleaks, gen-corpus, eval, compare-gitleaks, gen-schema.
 
 fn main() {
