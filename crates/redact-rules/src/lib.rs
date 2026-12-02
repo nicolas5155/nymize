@@ -29,6 +29,12 @@ pub const PACKS: &[Pack] = &[
         source: include_str!("../packs/cloud.toml"),
     },
     Pack {
+        name: "gitleaks",
+        description: "Rules generated from the gitleaks default config (MIT); see THIRD_PARTY.md",
+        default_enabled: true,
+        source: include_str!("../packs/gitleaks.toml"),
+    },
+    Pack {
         name: "pii-common",
         description: "Email, phone, payment cards, IBAN, IP addresses",
         default_enabled: true,
@@ -80,7 +86,18 @@ mod tests {
         for p in PACKS {
             let f = ParsedFile::parse(Origin::Builtin(p.name.into()), p.source)
                 .unwrap_or_else(|e| panic!("{e}"));
-            compile_rules(&[f]).unwrap_or_else(|e| panic!("{e}"));
+            let rules = compile_rules(&[f]).unwrap_or_else(|e| panic!("{e}"));
+            // Built-in rules compile lazily; force every pattern here so a bad
+            // pattern can never surface at run time.
+            for r in &rules {
+                let re = std::panic::catch_unwind(|| r.regex.get().captures_len());
+                assert!(
+                    re.is_ok(),
+                    "pack {}: rule {} does not compile",
+                    p.name,
+                    r.id
+                );
+            }
         }
     }
 
@@ -89,7 +106,10 @@ mod tests {
         let rules = all_rules();
         let mut failures = Vec::new();
         for r in &rules {
-            if r.tests.must_match.is_empty() {
+            // Generated gitleaks rules have no test vectors; they are covered
+            // by import validation and the corpus instead.
+            let generated = r.id.as_str().starts_with("gitleaks.");
+            if r.tests.must_match.is_empty() && !generated {
                 failures.push(format!("rule {} has no `match` test", r.id));
             }
             if r.description.is_empty() {
@@ -128,8 +148,14 @@ mod tests {
             .iter()
             .map(|f| f.rule_id.to_string())
             .collect();
+        // Our own rules; gitleaks rules may additionally fire on the token.
+        let ours: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|i| !i.starts_with("gitleaks."))
+            .collect();
         assert_eq!(
-            ids,
+            ours,
             [
                 "pii.email",
                 "ip.v4",
@@ -137,6 +163,7 @@ mod tests {
                 "pii.credit-card"
             ]
         );
+        assert!(ids.iter().any(|i| i == "gitleaks.github-pat"), "{ids:?}");
     }
 
     #[test]

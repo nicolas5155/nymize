@@ -20,7 +20,9 @@ pub use engine::{Engine, ScanContext};
 pub use error::{ConfigError, Origin};
 pub use finding::{Finding, ValueHash};
 pub use mask::{MaskedPreview, mask};
-pub use rule::{ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules};
+pub use rule::{
+    LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,
+};
 pub use types::{
     Action, Category, Client, Confidence, Encoding, Format, Layer, Level, ParseEnumError, RuleId,
     RuleSource, Severity,

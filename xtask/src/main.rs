@@ -2,13 +2,18 @@
 //! Developer tasks. Run with `cargo xtask <task>`.
 //!
 //! - `gen-schema [--check]`: (re)generate `schema/redact-config.v1.json`
+//! - `import-gitleaks [--check]`: regenerate the gitleaks pack from third_party/gitleaks
+//! - `gen-corpus [--seeds N] [--out DIR]`: write the expanded corpus to disk
+//! - `compare-gitleaks [--seeds N]`: score a gitleaks binary on the same corpus
 //! - `eval [--check] [--update-baseline] [--json PATH] [--seeds N]`: corpus precision/recall
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+mod compare;
 mod corpus;
 mod eval;
+mod gitleaks;
 mod schema;
 
 fn main() -> ExitCode {
@@ -17,8 +22,13 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("gen-schema") => schema::run(check),
         Some("eval") => eval::run(&args[1..]),
+        Some("gen-corpus") => compare::gen_corpus(&args[1..]),
+        Some("compare-gitleaks") => compare::compare_gitleaks(&args[1..]),
+        Some("import-gitleaks") => gitleaks::run(check),
         other => {
-            eprintln!("usage: cargo xtask <gen-schema|eval> [flags]   (got {other:?})");
+            eprintln!(
+                "usage: cargo xtask <gen-schema|import-gitleaks|eval|gen-corpus|compare-gitleaks> [flags]   (got {other:?})"
+            );
             ExitCode::from(2)
         }
     }

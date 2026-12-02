@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use std::sync::OnceLock;
+
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::config::{ConfigFile, Formatter, RuleDef, RuleTests, Validator, check_label};
@@ -178,6 +180,41 @@ impl PathFilter {
     }
 }
 
+/// A regex compiled on first use. Built-in rules compile lazily (only when
+/// their keyword occurs), which keeps start-up fast for hooks; built-in
+/// patterns are fully compiled by the test suite, so this cannot fail at run
+/// time. User/project rules are compiled eagerly at load time.
+#[derive(Debug, Clone)]
+pub struct LazyRegex {
+    pattern: String,
+    cell: OnceLock<Regex>,
+}
+
+impl LazyRegex {
+    fn build(pattern: &str) -> Result<Regex, regex::Error> {
+        RegexBuilder::new(pattern)
+            .size_limit(REGEX_SIZE_LIMIT)
+            .build()
+    }
+
+    pub fn pattern(&self) -> &str {
+        &self.pattern
+    }
+
+    /// The compiled regex. Panics only if a built-in pattern is invalid,
+    /// which the test suite rules out.
+    pub fn get(&self) -> &Regex {
+        self.cell.get_or_init(|| {
+            Self::build(&self.pattern)
+                .unwrap_or_else(|e| panic!("built-in rule pattern failed to compile: {e}"))
+        })
+    }
+
+    pub fn is_compiled(&self) -> bool {
+        self.cell.get().is_some()
+    }
+}
+
 /// A compiled, validated rule.
 #[derive(Debug, Clone)]
 pub struct Rule {
@@ -187,7 +224,7 @@ pub struct Rule {
     pub category: Category,
     pub severity: Severity,
     pub confidence: Confidence,
-    pub regex: Regex,
+    pub regex: LazyRegex,
     pub secret_group: usize,
     /// Lowercased keywords; empty means "always run".
     pub keywords: Vec<String>,
@@ -226,11 +263,16 @@ impl Rule {
     /// Does not apply the keyword pre-check or path filter.
     pub fn find_all(&self, hay: &[u8]) -> Vec<RuleMatch> {
         let mut out = Vec::new();
-        for caps in self.regex.captures_iter(hay) {
+        for caps in self.regex.get().captures_iter(hay) {
             let full = caps.get(0).map_or(0..0, |m| m.range());
-            let Some(secret) = caps.get(self.secret_group).map(|m| m.range()) else {
-                continue;
-            };
+            // If the secret group did not participate (or is empty), fall back
+            // to the first non-empty group, then the whole match. This mirrors
+            // gitleaks and only ever redacts more, never less.
+            let secret = caps
+                .get(self.secret_group)
+                .filter(|m| !m.is_empty())
+                .or_else(|| (1..caps.len()).find_map(|i| caps.get(i).filter(|m| !m.is_empty())))
+                .map_or(full.clone(), |m| m.range());
             if secret.is_empty() {
                 continue;
             }
@@ -369,12 +411,39 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
     };
     let category = m.category.ok_or_else(|| ctx("missing `category`".into()))?;
     let severity = m.severity.ok_or_else(|| ctx("missing `severity`".into()))?;
-    let regex = RegexBuilder::new(pattern)
-        .size_limit(REGEX_SIZE_LIMIT)
-        .build()
-        .map_err(|e| pattern_loc.err(format!("rule {:?}: invalid pattern:\n{e}", m.id)))?;
+    let bad_pattern = |e: &dyn std::fmt::Display| {
+        pattern_loc.err(format!("rule {:?}: invalid pattern:\n{e}", m.id))
+    };
+    let regex = if matches!(m.source, RuleSource::Builtin { .. }) {
+        // Syntax check only (fast); compiled on first use.
+        let hir = regex_syntax::ParserBuilder::new()
+            .utf8(false)
+            .build()
+            .parse(pattern)
+            .map_err(|e| bad_pattern(&e))?;
+        let groups = hir.properties().explicit_captures_len();
+        (
+            LazyRegex {
+                pattern: pattern.clone(),
+                cell: OnceLock::new(),
+            },
+            groups,
+        )
+    } else {
+        let re = LazyRegex::build(pattern).map_err(|e| bad_pattern(&e))?;
+        let groups = re.captures_len() - 1;
+        let cell = OnceLock::new();
+        let _ = cell.set(re);
+        (
+            LazyRegex {
+                pattern: pattern.clone(),
+                cell,
+            },
+            groups,
+        )
+    };
+    let (regex, groups) = regex;
     let secret_group = m.secret_group.unwrap_or(0);
-    let groups = regex.captures_len() - 1;
     if secret_group > groups {
         return Err(ctx(format!(
             "secret_group = {secret_group}, but the pattern has only {groups} capture group(s)"
@@ -575,6 +644,15 @@ no_match = ["acme_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "acme_prod_{{gen:alnum
             }
         );
         assert_eq!(rules[0].secret_group, 2);
+    }
+
+    #[test]
+    fn secret_group_falls_back_to_first_nonempty_group() {
+        let src = "version = 1\n[[rules]]\nid = \"x\"\ncategory = \"secret\"\nseverity = \"low\"\npattern = 'a=(\\d+)|b=([a-z]+)'\nsecret_group = 1\n";
+        let r = &compile(src).unwrap()[0];
+        let hay = b"b=xyz";
+        let m = r.find_all(hay);
+        assert_eq!(&hay[m[0].secret.clone()], b"xyz");
     }
 
     #[test]

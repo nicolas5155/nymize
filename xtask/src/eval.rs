@@ -131,6 +131,8 @@ pub fn evaluate(engine: &Engine, cases: &[Case]) -> Metrics {
         .rules()
         .iter()
         .map(|r| r.id.to_string())
+        // Generated gitleaks rules are not required to have corpus cases.
+        .filter(|id| !id.starts_with("gitleaks."))
         .filter(|id| m.per_rule.get(id).is_none_or(|s| s.expected == 0))
         .collect();
     m.recall = ratio(m.found, m.expected);
@@ -200,6 +202,7 @@ pub fn run(args: &[String]) -> ExitCode {
     let seeds: u64 = value("--seeds").and_then(|s| s.parse().ok()).unwrap_or(5);
 
     let root = crate::root();
+    let started = std::time::Instant::now();
     let rules = match redact_rules::load(None).and_then(|f| compile_rules(&f)) {
         Ok(r) => r,
         Err(e) => {
@@ -207,7 +210,9 @@ pub fn run(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let n_rules = rules.len();
     let engine = Engine::new(rules, [0; 32]);
+    let build_ms = started.elapsed().as_secs_f64() * 1000.0;
     let cases = match corpus::load(&root.join("testdata"), 0..seeds) {
         Ok(c) => c,
         Err(e) => {
@@ -215,8 +220,14 @@ pub fn run(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let started = std::time::Instant::now();
     let m = evaluate(&engine, &cases);
+    let scan_ms = started.elapsed().as_secs_f64() * 1000.0;
     println!("{}", markdown(&m));
+    let bytes: usize = cases.iter().map(|c| c.text.len()).sum();
+    println!(
+        "Engine: {n_rules} rules built in {build_ms:.0} ms; scanned {bytes} bytes in {scan_ms:.0} ms"
+    );
     if let Some(path) = value("--json") {
         let json = serde_json::to_string_pretty(&m).expect("metrics serialize");
         std::fs::write(path, json + "\n").expect("write metrics json");
