@@ -76,6 +76,18 @@ impl MemoryStore {
     }
 }
 
+impl Drop for MemoryStore {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        for ((_, mut v), _) in self.by_value.drain() {
+            v.zeroize();
+        }
+        for (_, mut v) in self.by_placeholder.drain() {
+            v.zeroize();
+        }
+    }
+}
+
 impl PlaceholderStore for MemoryStore {
     fn get_or_assign(&mut self, label: &str, value: &[u8]) -> String {
         let key = (label.to_owned(), value.to_vec());
