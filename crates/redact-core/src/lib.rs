@@ -15,6 +15,7 @@ pub mod policy;
 pub mod rule;
 pub mod safe;
 pub mod testgen;
+pub mod trust;
 pub mod types;
 pub mod validate;
 

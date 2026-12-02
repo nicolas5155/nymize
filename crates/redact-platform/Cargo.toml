@@ -13,3 +13,9 @@ workspace = true
 [dependencies]
 redact-core = { path = "../redact-core" }
 redact-vault = { path = "../redact-vault" }
+redact-rules = { path = "../redact-rules" }
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "display"] }
