@@ -17,11 +17,13 @@ use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
+use crate::config::Formatter;
 use crate::detect::kv::{KvDetector, plausible_value};
 use crate::detect::terms::TermDetector;
 use crate::detect::{Candidate, encoded, entropy, pem};
 use crate::finding::{Finding, ValueHash};
 use crate::mask::mask;
+use crate::placeholder::{PlaceholderStore, render};
 use crate::policy::{LevelPolicy, LevelSource, action};
 use crate::rule::Rule;
 use crate::safe::{SafeList, is_documented_example};
@@ -105,6 +107,23 @@ impl EngineOptions {
         }
         o.levels = LevelPolicy::from_files(files)?;
         Ok(o)
+    }
+}
+
+/// Output of [`Engine::redact`].
+#[derive(Debug, Clone)]
+pub struct Redacted {
+    pub output: Vec<u8>,
+    /// All findings, including warn/allow ones that were not replaced.
+    pub findings: Vec<Finding>,
+    /// Strongest action among the findings (`Allow` if none).
+    pub max_action: Action,
+}
+
+impl Redacted {
+    /// Number of findings that were replaced.
+    pub fn replaced(&self) -> usize {
+        self.findings.iter().filter(|f| f.action.replaces()).count()
     }
 }
 
@@ -229,6 +248,42 @@ impl Engine {
             f.action = action(level, f.severity, f.confidence);
         }
         findings
+    }
+
+    /// Scans `input` and replaces every finding whose action replaces
+    /// (redact / ask / block) with a placeholder from `store`.
+    pub fn redact(
+        &self,
+        input: &[u8],
+        ctx: &ScanContext,
+        store: &mut dyn PlaceholderStore,
+    ) -> Redacted {
+        let findings = self.scan(input, ctx);
+        let mut output = Vec::with_capacity(input.len());
+        let mut last = 0;
+        for f in findings.iter().filter(|f| f.action.replaces()) {
+            output.extend_from_slice(&input[last..f.span.start]);
+            let formatter = match f.layer {
+                Layer::Decoded(_) => Formatter::Plain,
+                _ => self
+                    .rule(&f.rule_id)
+                    .map_or(Formatter::Plain, |r| r.formatter),
+            };
+            let text = render(formatter, &f.label, &input[f.span.clone()], store);
+            output.extend_from_slice(text.as_bytes());
+            last = f.span.end;
+        }
+        output.extend_from_slice(&input[last..]);
+        let max_action = findings
+            .iter()
+            .map(|f| f.action)
+            .max()
+            .unwrap_or(Action::Allow);
+        Redacted {
+            output,
+            findings,
+            max_action,
+        }
     }
 
     /// Effective level for `ctx` and where it came from.

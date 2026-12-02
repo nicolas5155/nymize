@@ -11,6 +11,7 @@ pub mod engine;
 pub mod error;
 pub mod finding;
 pub mod mask;
+pub mod placeholder;
 pub mod policy;
 pub mod rule;
 pub mod safe;
@@ -20,10 +21,11 @@ pub mod types;
 pub mod validate;
 
 pub use config::{ConfigFile, Formatter, RuleDef, Validator};
-pub use engine::{Engine, EngineOptions, ScanContext};
+pub use engine::{Engine, EngineOptions, Redacted, ScanContext};
 pub use error::{ConfigError, Origin};
 pub use finding::{Finding, ValueHash};
 pub use mask::{MaskedPreview, mask};
+pub use placeholder::{MemoryStore, PlaceholderStore, Unredacted, unredact};
 pub use policy::{LevelPolicy, LevelSource, action};
 pub use rule::{
     LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,

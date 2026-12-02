@@ -12,3 +12,6 @@ workspace = true
 
 [dependencies]
 redact-core = { path = "../redact-core" }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
