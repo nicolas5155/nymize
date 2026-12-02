@@ -1,0 +1,7 @@
+OPENAI_API_KEY=sk-proj-...
+GITHUB_TOKEN=<your-token-here>
+STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+password = "********"
+DATABASE_URL=postgres://user:password@localhost/db
+aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY

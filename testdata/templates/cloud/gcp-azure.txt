@@ -1,0 +1,3 @@
+const firebaseConfig = { apiKey: "⟦cloud.gcp-api-key:AIza{{gen:alnum35}}⟧", projectId: "demo" };
+GOOGLE_MAPS_KEY=⟦cloud.gcp-api-key:AIza{{gen:alnum35}}⟧
+AZURE_STORAGE_CONNECTION_STRING="DefaultEndpointsProtocol=https;AccountName=acmeprod;AccountKey=⟦cloud.azure-storage-key:{{gen:alnum86}}==⟧;EndpointSuffix=core.windows.net"

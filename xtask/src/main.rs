@@ -2,10 +2,13 @@
 //! Developer tasks. Run with `cargo xtask <task>`.
 //!
 //! - `gen-schema [--check]`: (re)generate `schema/redact-config.v1.json`
+//! - `eval [--check] [--update-baseline] [--json PATH] [--seeds N]`: corpus precision/recall
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+mod corpus;
+mod eval;
 mod schema;
 
 fn main() -> ExitCode {
@@ -13,8 +16,9 @@ fn main() -> ExitCode {
     let check = args.iter().any(|a| a == "--check");
     match args.first().map(String::as_str) {
         Some("gen-schema") => schema::run(check),
+        Some("eval") => eval::run(&args[1..]),
         other => {
-            eprintln!("usage: cargo xtask gen-schema [--check]   (got {other:?})");
+            eprintln!("usage: cargo xtask <gen-schema|eval> [flags]   (got {other:?})");
             ExitCode::from(2)
         }
     }

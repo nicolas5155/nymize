@@ -1,0 +1,7 @@
+Hey, the deploy broke again. Here is what I ran:
+
+$ curl -H "Authorization: Bearer ⟦secrets.jwt:{{gen:jwt}}⟧" https://api.internal/v1/health
+{"status":"error","db":"postgres://svc:⟦secrets.url-credentials:{{gen:alnum16}}⟧@⟦ip.v4:10.2.0.15⟧:5432/main"}
+
+The on-call was ⟦pii.email:{{gen:lower5}}@company-example.com⟧ (⟦pii.phone:+1-415-555-{{gen:digits4}}⟧).
+Our stripe key is sk_test_⟦secrets.stripe-key:{{gen:alnum28}}⟧, can you see what's wrong?

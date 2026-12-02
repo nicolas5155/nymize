@@ -1,0 +1,6 @@
+From: ⟦pii.email:{{gen:lower6}}.{{gen:lower8}}@corp-mail.example-co.de⟧
+To: support <⟦pii.email:{{gen:lower7}}@gmail.com⟧>
+Subject: refund for order 88412
+
+Hi, please refund to my card ⟦pii.credit-card:{{gen:luhn16}}⟧ or transfer to IBAN ⟦pii.iban:{{gen:iban-de}}⟧.
+You can call me at ⟦pii.phone:+49 30 {{gen:digits4}} {{gen:digits4}}⟧ or my US line ⟦pii.phone:(202) 555-{{gen:digits4}}⟧.

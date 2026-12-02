@@ -1,0 +1,7 @@
+[default]
+aws_access_key_id = ⟦cloud.aws-access-key-id:{{gen:aws-akid}}⟧
+aws_secret_access_key = ⟦cloud.aws-secret-access-key:{{gen:b64x40}}⟧
+region = eu-central-1
+
+export AWS_ACCESS_KEY_ID=⟦cloud.aws-access-key-id:{{gen:aws-akid}}⟧
+export AWS_SECRET_ACCESS_KEY="⟦cloud.aws-secret-access-key:{{gen:alnum40}}⟧"

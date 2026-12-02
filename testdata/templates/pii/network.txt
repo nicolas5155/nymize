@@ -1,0 +1,3 @@
+Connection from ⟦ip.v4:10.0.{{gen:digits1}}.42⟧ to ⟦ip.v4:93.184.216.34⟧ refused
+ip6 addr ⟦ip.v6:2a00:1450:4001:0000:0000:8a2e:0370:{{gen:hex4}}⟧ assigned
+link-local ⟦ip.v6:fe80::1ff:fe23:4567:{{gen:hex4}}⟧
