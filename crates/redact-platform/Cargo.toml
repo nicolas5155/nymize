@@ -1,0 +1,15 @@
+[package]
+name = "redact-platform"
+description = "Native platform integration for redact: config discovery, trust, keychain, clipboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+redact-core = { path = "../redact-core" }
+redact-vault = { path = "../redact-vault" }

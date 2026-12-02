@@ -1,0 +1,40 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/SESSION.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "11111111-1111-1111-1111-111111111111",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolBatch",
+  "tool_calls": [
+    {
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "/home/user/project/app.env"
+      },
+      "tool_use_id": "toolu_01A3vVekeHKo1672GDuZfdQK",
+      "tool_response": "1\tDB_HOST=10.0.1.23\n2\tDB_PASSWORD=FAKE-hunter2-not-real-9f8e7d\n3\tCONTACT=jane.doe@example.org\n4\t"
+    },
+    {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat app.env",
+        "description": "Print contents of app.env"
+      },
+      "tool_use_id": "toolu_01Mfh6P44xAvf2LtmhtYPUBp",
+      "tool_response": "DB_HOST=10.0.1.23\nDB_PASSWORD=FAKE-hunter2-not-real-9f8e7d\nCONTACT=jane.doe@example.org"
+    },
+    {
+      "tool_name": "Grep",
+      "tool_input": {
+        "pattern": "DB_",
+        "path": "/home/user/project",
+        "output_mode": "content"
+      },
+      "tool_use_id": "toolu_011iKP4coFa7U8UUJFvtg3MA",
+      "tool_response": "app.env:1:DB_HOST=10.0.1.23\napp.env:2:DB_PASSWORD=FAKE-hunter2-not-real-9f8e7d"
+    }
+  ]
+}

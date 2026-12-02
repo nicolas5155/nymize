@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+*.vault
+*.key
+/testdata/generated/
+.redact.local.toml

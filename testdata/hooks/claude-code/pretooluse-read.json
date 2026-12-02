@@ -1,0 +1,16 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/SESSION.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "11111111-1111-1111-1111-111111111111",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Read",
+  "tool_input": {
+    "file_path": "/home/user/project/app.env"
+  },
+  "tool_use_id": "toolu_01A3vVekeHKo1672GDuZfdQK"
+}

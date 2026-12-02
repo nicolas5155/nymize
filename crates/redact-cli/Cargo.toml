@@ -1,0 +1,22 @@
+[package]
+name = "redact-cli"
+description = "redact: local-first privacy redaction for text sent to AI tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+redact-core = { path = "../redact-core" }
+redact-rules = { path = "../redact-rules" }
+redact-vault = { path = "../redact-vault" }
+redact-platform = { path = "../redact-platform" }
+redact-agent = { path = "../redact-agent" }
+
+[[bin]]
+name = "redact"
+path = "src/main.rs"

@@ -1,0 +1,10 @@
+# WASM boundary: no filesystem or process access in this crate.
+disallowed-methods = [
+  { path = "std::fs::read", reason = "redact-core/rules/vault must stay WASM-compatible; do I/O in redact-platform" },
+  { path = "std::fs::read_to_string", reason = "WASM boundary" },
+  { path = "std::fs::write", reason = "WASM boundary" },
+  { path = "std::fs::File::open", reason = "WASM boundary" },
+  { path = "std::fs::File::create", reason = "WASM boundary" },
+  { path = "std::process::Command::new", reason = "WASM boundary" },
+  { path = "std::env::var", reason = "WASM boundary" },
+]

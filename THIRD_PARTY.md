@@ -1,0 +1,10 @@
+# Third-party material
+
+## gitleaks rules
+
+`crates/redact-rules/packs/gitleaks.toml` is generated from the gitleaks default
+configuration (`third_party/gitleaks/gitleaks.toml`, version pinned in
+`third_party/gitleaks/VERSION`).
+
+gitleaks — https://github.com/gitleaks/gitleaks — Copyright (c) 2019 Zachary Rice.
+Licensed under the MIT License; see `third_party/gitleaks/LICENSE`.

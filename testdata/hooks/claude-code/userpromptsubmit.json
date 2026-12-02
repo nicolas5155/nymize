@@ -1,0 +1,9 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/SESSION.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "11111111-1111-1111-1111-111111111111",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Do exactly these three tool calls, then reply DONE: 1) Read the file app.env 2) run the bash command: cat app.env 3) Grep for DB_ in this directory (content mode)."
+}

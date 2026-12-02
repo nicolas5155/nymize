@@ -1,0 +1,25 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/SESSION.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "11111111-1111-1111-1111-111111111111",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "cat app.env",
+    "description": "Print contents of app.env"
+  },
+  "tool_response": {
+    "stdout": "DB_HOST=10.0.1.23\nDB_PASSWORD=FAKE-hunter2-not-real-9f8e7d\nCONTACT=jane.doe@example.org",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_01Mfh6P44xAvf2LtmhtYPUBp",
+  "duration_ms": 64
+}
