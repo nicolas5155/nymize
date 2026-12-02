@@ -291,7 +291,7 @@ fn looks_like_code(v: &[u8], next: Option<u8>) -> bool {
 }
 
 /// Rejects empty values, placeholders, references and our own placeholders.
-fn plausible_value(v: &[u8]) -> bool {
+pub(crate) fn plausible_value(v: &[u8]) -> bool {
     let t = v.trim_ascii();
     if t.len() < 3 {
         return false;
@@ -317,6 +317,10 @@ fn plausible_value(v: &[u8]) -> bool {
         return false;
     }
     if starts("...") || s.ends_with("...") {
+        return false;
+    }
+    // Documentation values (AKIAIOSFODNN7EXAMPLE, …EXAMPLEKEY).
+    if memchr::memmem::find(t, b"EXAMPLE").is_some() {
         return false;
     }
     true
@@ -411,6 +415,7 @@ mod tests {
             "const token = await getToken();",
             "let secret = new Secret(x);",
             "password = <PASSWORD_1>",
+            "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         ] {
             assert!(run(s).is_empty(), "{s:?} -> {:?}", run(s));
         }

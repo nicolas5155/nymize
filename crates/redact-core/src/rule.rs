@@ -76,6 +76,7 @@ struct MergedRule {
     placeholder: Option<String>,
     formatter: Option<Formatter>,
     paths: Option<Vec<String>>,
+    supersedes: Option<Vec<String>>,
     tests: Option<RuleTests>,
 }
 
@@ -98,6 +99,7 @@ impl MergedRule {
             placeholder: None,
             formatter: None,
             paths: None,
+            supersedes: None,
             tests: None,
         };
         m.apply(def, file);
@@ -121,6 +123,7 @@ impl MergedRule {
             placeholder,
             formatter,
             paths,
+            supersedes,
             tests
         );
         if let Some(p) = &def.pattern {
@@ -233,6 +236,7 @@ pub struct Rule {
     pub label: String,
     pub formatter: Formatter,
     pub paths: Option<PathFilter>,
+    pub supersedes: Vec<RuleId>,
     pub tests: RuleTests,
 }
 
@@ -490,6 +494,12 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
         label,
         formatter: m.formatter.unwrap_or_default(),
         paths,
+        supersedes: m
+            .supersedes
+            .iter()
+            .flatten()
+            .map(|s| RuleId::new(s.clone()))
+            .collect(),
         tests: m.tests.clone().unwrap_or_default(),
     })
 }

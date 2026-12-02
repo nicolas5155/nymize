@@ -6,6 +6,8 @@ use std::ops::Range;
 
 use crate::types::{Category, Confidence, Layer, Severity};
 
+pub mod encoded;
+pub mod entropy;
 pub mod kv;
 pub mod pem;
 pub mod terms;
@@ -61,6 +63,12 @@ pub const DETECTORS: &[DetectorInfo] = &[
         description: "Cookie / Set-Cookie header values",
         category: Category::Secret,
         severity: Severity::High,
+    },
+    DetectorInfo {
+        id: entropy::ENTROPY_ID,
+        description: "Long random-looking token not matched by any other layer (low confidence)",
+        category: Category::Generic,
+        severity: Severity::Medium,
     },
     DetectorInfo {
         id: terms::TERM_ID,

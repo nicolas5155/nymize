@@ -144,6 +144,14 @@ fn ratio(a: usize, b: usize) -> f64 {
     if b == 0 { 1.0 } else { a as f64 / b as f64 }
 }
 
+/// Engine over the default built-in packs, including their safe lists.
+pub fn build_engine() -> Result<Engine, redact_core::ConfigError> {
+    let files = redact_rules::load(None)?;
+    let rules = compile_rules(&files)?;
+    let opts = redact_core::EngineOptions::from_files(&files)?;
+    Ok(Engine::with_options(rules, [0; 32], opts))
+}
+
 pub fn markdown(m: &Metrics) -> String {
     let mut s = String::new();
     s.push_str("## Detection quality\n\n");
@@ -203,15 +211,14 @@ pub fn run(args: &[String]) -> ExitCode {
 
     let root = crate::root();
     let started = std::time::Instant::now();
-    let rules = match redact_rules::load(None).and_then(|f| compile_rules(&f)) {
-        Ok(r) => r,
+    let engine = match build_engine() {
+        Ok(e) => e,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
-    let n_rules = rules.len();
-    let engine = Engine::new(rules, [0; 32]);
+    let n_rules = engine.rules().len();
     let build_ms = started.elapsed().as_secs_f64() * 1000.0;
     let cases = match corpus::load(&root.join("testdata"), 0..seeds) {
         Ok(c) => c,

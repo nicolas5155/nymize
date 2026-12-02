@@ -15,13 +15,12 @@ Imported **221** of 222 rules.
 
 - `gitleaks.pkcs12-file`: path-only rule (detects files by name, not content)
 
-## Notes (24)
+## Notes (23)
 
 - global allowlist: 25 path regexes not imported (path-based safe lists use globs)
 - `gitleaks.atlassian-api-token`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.curl-auth-header`: 8 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.curl-auth-user`: 4 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
-- `gitleaks.curl-auth-user`: allowlist regex dropped, not supported by Rust regex (error: repetition quantifier expects a valid decimal)
 - `gitleaks.dropbox-long-lived-api-token`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.facebook-access-token`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.freemius-secret-key`: path restriction dropped (regex, not a glob); rule applies to all inputs

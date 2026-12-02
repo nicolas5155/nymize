@@ -12,6 +12,7 @@ pub mod error;
 pub mod finding;
 pub mod mask;
 pub mod rule;
+pub mod safe;
 pub mod testgen;
 pub mod types;
 pub mod validate;
@@ -24,6 +25,7 @@ pub use mask::{MaskedPreview, mask};
 pub use rule::{
     LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,
 };
+pub use safe::{SafeList, safe_hash};
 pub use types::{
     Action, Category, Client, Confidence, Encoding, Format, Layer, Level, ParseEnumError, RuleId,
     RuleSource, Severity,

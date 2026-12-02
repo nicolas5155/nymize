@@ -11,6 +11,7 @@ severity = "high"
 pattern = '''\b((?:AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b'''
 keywords = ["akia", "asia", "abia", "acca"]
 placeholder = "AWS_ACCESS_KEY_ID"
+supersedes = ["gitleaks.aws-access-token"]
 [rules.tests]
 match = ["aws_access_key_id = {{gen:aws-akid}}", "key {{gen:aws-akid}},"]
 no_match = ["AKIA1234", "xAKIAABCDEFGHIJKLMNOP2"]
@@ -41,6 +42,7 @@ pattern = '''\b(AIza[0-9A-Za-z_\-]{35})(?:[^0-9A-Za-z_\-]|$)'''
 secret_group = 1
 keywords = ["aiza"]
 placeholder = "GCP_API_KEY"
+supersedes = ["gitleaks.gcp-api-key"]
 [rules.tests]
 match = ["key=AIza{{gen:alnum35}}"]
 no_match = ["AIzaShort"]
@@ -57,3 +59,12 @@ placeholder = "AZURE_STORAGE_KEY"
 [rules.tests]
 match = ["DefaultEndpointsProtocol=https;AccountName=x;AccountKey={{gen:alnum86}}==;EndpointSuffix=core.windows.net"]
 no_match = ["AccountKey=short=="]
+
+# AWS documentation example keys (…EXAMPLE, …EXAMPLEKEY) are not secrets.
+[[safe.rules]]
+rule = "cloud.aws-*"
+regexes = ['EXAMPLE']
+
+[[safe.rules]]
+rule = "gitleaks.aws-*"
+regexes = ['EXAMPLE']

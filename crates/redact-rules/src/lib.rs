@@ -136,7 +136,9 @@ mod tests {
 
     #[test]
     fn engine_finds_mixed_content() {
-        let engine = Engine::new(all_rules(), [0; 32]);
+        let files = load(None).unwrap();
+        let opts = redact_core::EngineOptions::from_files(&files).unwrap();
+        let engine = Engine::with_options(all_rules(), [0; 32], opts);
         let mut g = redact_core::testgen::Gen::new(3);
         let text = redact_core::testgen::expand(
             "user jane.doe@corp-mail.com from 10.0.1.23 used ghp_{{gen:alnum36}} and card {{gen:luhn16}}",
@@ -148,14 +150,10 @@ mod tests {
             .iter()
             .map(|f| f.rule_id.to_string())
             .collect();
-        // Our own rules; gitleaks rules may additionally fire on the token.
-        let ours: Vec<&str> = ids
-            .iter()
-            .map(String::as_str)
-            .filter(|i| !i.starts_with("gitleaks."))
-            .collect();
+        // One finding per value: our rules supersede the overlapping
+        // gitleaks rules and keep their shape (ghp_ prefix outside the span).
         assert_eq!(
-            ours,
+            ids,
             [
                 "pii.email",
                 "ip.v4",
@@ -163,7 +161,6 @@ mod tests {
                 "pii.credit-card"
             ]
         );
-        assert!(ids.iter().any(|i| i == "gitleaks.github-pat"), "{ids:?}");
     }
 
     #[test]

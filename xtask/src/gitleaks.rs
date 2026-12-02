@@ -81,6 +81,80 @@ fn tlist(items: &[String]) -> String {
     s
 }
 
+/// Go's regexp treats `{`/`}` literally when they do not form a repetition
+/// (`{2}`, `{2,}`, `{2,5}`); Rust rejects them. Escape those braces.
+fn go_braces(re: &str) -> String {
+    let b = re.as_bytes();
+    let mut out = String::with_capacity(re.len() + 8);
+    let mut i = 0;
+    let mut open_rep = false;
+    while i < b.len() {
+        let c = b[i];
+        if c == b'\\' && i + 1 < b.len() {
+            out.push_str(&re[i..i + 2]);
+            i += 2;
+            continue;
+        }
+        if c == b'{' {
+            let rest = &re[i + 1..];
+            let close = rest.find('}');
+            let is_rep = close.is_some_and(|e| {
+                let inner = &rest[..e];
+                let mut parts = inner.splitn(2, ',');
+                let a = parts.next().unwrap_or("");
+                let bpart = parts.next();
+                !a.is_empty()
+                    && a.bytes().all(|x| x.is_ascii_digit())
+                    && bpart.is_none_or(|x| x.bytes().all(|y| y.is_ascii_digit()))
+            });
+            if is_rep {
+                open_rep = true;
+                out.push('{');
+            } else {
+                out.push_str("\\{");
+            }
+            i += 1;
+            continue;
+        }
+        if c == b'}' {
+            if open_rep {
+                open_rep = false;
+                out.push('}');
+            } else {
+                out.push_str("\\}");
+            }
+            i += 1;
+            continue;
+        }
+        let ch = re[i..].chars().next().expect("in bounds");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// Keeps regexes Rust accepts (after brace fixing); reports the rest.
+fn usable_regexes(list: &[String], what: &str, notes: &mut Vec<String>) -> Vec<String> {
+    list.iter()
+        .map(|r| go_braces(r))
+        .filter(|r| {
+            match regex::bytes::RegexBuilder::new(r)
+                .size_limit(4 << 20)
+                .build()
+            {
+                Ok(_) => true,
+                Err(e) => {
+                    notes.push(format!(
+                        "{what}: allowlist regex dropped, not supported by Rust regex ({})",
+                        e.to_string().lines().last().unwrap_or("").trim()
+                    ));
+                    false
+                }
+            }
+        })
+        .collect()
+}
+
 /// Case-insensitive alternation for gitleaks stopwords (secret contains word).
 fn stopword_regex(words: &[String]) -> String {
     let alts: Vec<String> = words.iter().map(|w| regex::escape(w)).collect();
@@ -131,7 +205,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
     let mut safe_blocks = String::new();
     // Global allowlist → applies to every gitleaks rule.
     if let Some(a) = &cfg.allowlist {
-        let mut regexes = a.regexes.clone();
+        let mut regexes = usable_regexes(&a.regexes, "global allowlist", &mut notes);
         if !a.stopwords.is_empty() {
             regexes.push(stopword_regex(&a.stopwords));
         }
@@ -160,7 +234,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
         };
         // Go RE2 classes (\w, \d, \s, \b) are ASCII-only; Rust's are Unicode.
         // `(?-u)` keeps gitleaks' meaning and keeps compiled regexes small.
-        let pattern = &format!("(?-u){pattern}");
+        let pattern = &format!("(?-u){}", go_braces(pattern));
         let groups = match regex::bytes::RegexBuilder::new(pattern)
             .size_limit(16 << 20)
             .build()
@@ -246,16 +320,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
         }
 
         // Allowlist regexes Rust rejects are dropped (stricter, never weaker).
-        regexes.retain(|re| match regex::Regex::new(re) {
-            Ok(_) => true,
-            Err(e) => {
-                notes.push(format!(
-                    "`{id}`: allowlist regex dropped, not supported by Rust regex ({})",
-                    e.to_string().lines().last().unwrap_or("").trim()
-                ));
-                false
-            }
-        });
+        let regexes = usable_regexes(&regexes, &format!("`{id}`"), &mut notes);
 
         // Validate by compiling this rule on its own.
         let mut candidate = format!("version = 1\n{block}");
@@ -382,5 +447,13 @@ mod tests {
             stopword_regex(&["a.b".into(), "c".into()]),
             r"(?i)(?:a\.b|c)"
         );
+    }
+
+    #[test]
+    fn go_style_literal_braces() {
+        assert_eq!(go_braces(r"^\$(?:\d+|{\d+})$"), r"^\$(?:\d+|\{\d+\})$");
+        assert_eq!(go_braces(r"a{2,5}b{3}"), r"a{2,5}b{3}");
+        assert_eq!(go_braces(r"\{x}"), r"\{x\}");
+        assert_eq!(go_braces(r"{{[^}]+}}"), r"\{\{[^\}]+\}\}");
     }
 }

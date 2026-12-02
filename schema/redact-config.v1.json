@@ -318,6 +318,16 @@
             }
           ]
         },
+        "supersedes": {
+          "description": "Rule ids this rule replaces when both match overlapping text (this\nrule's span and shape win, e.g. `sk-proj-<OPENAI_KEY_1>`).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
         "tests": {
           "anyOf": [
             {

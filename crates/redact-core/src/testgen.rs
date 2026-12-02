@@ -129,8 +129,46 @@ impl Gen {
 #[error("unknown test generator {0:?} in {{{{gen:…}}}}")]
 pub struct UnknownGenerator(pub String);
 
-/// Replaces every `{{gen:NAME}}` in `template` with generated data.
+/// Replaces every `{{gen:NAME}}` in `template` with generated data, then
+/// applies encoders: `{{b64:TEXT}}`, `{{hex:TEXT}}`, `{{pct:TEXT}}` (TEXT is
+/// the already-expanded content; encoders do not nest).
 pub fn expand(template: &str, g: &mut Gen) -> Result<String, UnknownGenerator> {
+    let generated = expand_generators(template, g)?;
+    Ok(apply_encoders(&generated))
+}
+
+fn apply_encoders(text: &str) -> String {
+    use base64::Engine as _;
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    loop {
+        let next = ["{{b64:", "{{hex:", "{{pct:"]
+            .iter()
+            .filter_map(|p| rest.find(p).map(|i| (i, *p)))
+            .min_by_key(|(i, _)| *i);
+        let Some((start, prefix)) = next else { break };
+        let after = &rest[start + prefix.len()..];
+        let Some(end) = after.find("}}") else { break };
+        out.push_str(&rest[..start]);
+        let inner = &after[..end];
+        match prefix {
+            "{{b64:" => out.push_str(&base64::engine::general_purpose::STANDARD.encode(inner)),
+            "{{hex:" => out.extend(inner.bytes().map(|b| format!("{b:02x}"))),
+            _ => out.extend(inner.bytes().map(|b| {
+                if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                    char::from(b).to_string()
+                } else {
+                    format!("%{b:02X}")
+                }
+            })),
+        }
+        rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn expand_generators(template: &str, g: &mut Gen) -> Result<String, UnknownGenerator> {
     let mut out = String::with_capacity(template.len() + 32);
     let mut rest = template;
     while let Some(start) = rest.find("{{gen:") {
@@ -175,6 +213,17 @@ mod tests {
             let akid = g.generate("aws-akid").unwrap();
             assert!(akid.starts_with("AKIA") && akid.len() == 20);
         }
+    }
+
+    #[test]
+    fn encoders() {
+        let out = expand(
+            "a {{b64:k={{gen:digits3}}}} b {{hex:hi}} c {{pct:a b&c}}",
+            &mut Gen::new(1),
+        )
+        .unwrap();
+        assert!(out.starts_with("a azz") || out.starts_with("a az"), "{out}");
+        assert!(out.contains(" b 6869 c a%20b%26c"), "{out}");
     }
 
     #[test]

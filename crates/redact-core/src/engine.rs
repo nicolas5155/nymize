@@ -1,22 +1,36 @@
 //! The detection engine.
 //!
-//! Layers so far: known-format rules (shared keyword pre-check), PEM blocks,
-//! key/value context and cookies, user terms. Decode-then-scan, entropy,
-//! safe lists, overlap resolution and policy are added in later steps.
+//! Pipeline per input (see the plan, section 4):
+//! 1. PEM blocks, known-format rules (shared keyword pre-check), key/value
+//!    context and cookies, user terms
+//! 2. decode-then-scan of base64 / percent / hex tokens (depth ≤ 2)
+//! 3. entropy on tokens no other layer covered (low confidence)
+//! 4. filters: safe list, placeholder-like values, documented examples
+//!    (downgraded to low confidence)
+//! 5. overlap resolution (`supersedes`, then union of overlapping spans)
+//!
+//! The policy (level → action) is applied in a later step.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
-use crate::detect::kv::KvDetector;
+use crate::detect::kv::{KvDetector, plausible_value};
 use crate::detect::terms::TermDetector;
-use crate::detect::{Candidate, pem};
+use crate::detect::{Candidate, encoded, entropy, pem};
 use crate::finding::{Finding, ValueHash};
 use crate::mask::mask;
 use crate::rule::Rule;
-use crate::types::{Action, Client, Format, Layer, Level, RuleId, RuleSource, Severity};
+use crate::safe::{SafeList, is_documented_example};
+use crate::types::{
+    Action, Client, Confidence, Format, Layer, Level, RuleId, RuleSource, Severity,
+};
+
+/// Maximum decode depth (base64 inside base64 …).
+const MAX_DECODE_DEPTH: usize = 2;
 
 /// Per-call context.
 #[derive(Debug, Clone, Default)]
@@ -41,6 +55,8 @@ pub struct EngineOptions {
     pub extra_keys: Vec<String>,
     /// Disabled rule and detector ids.
     pub disabled: HashSet<String>,
+    /// Safe list from all config layers.
+    pub safe: SafeList,
 }
 
 impl Default for EngineOptions {
@@ -52,7 +68,39 @@ impl Default for EngineOptions {
             term_severity: Severity::High,
             extra_keys: Vec::new(),
             disabled: HashSet::new(),
+            safe: SafeList::default(),
         }
+    }
+}
+
+impl EngineOptions {
+    /// Collects terms (values only; term files are read by the client),
+    /// extra keys, disabled ids and safe lists from config files, in order.
+    pub fn from_files(files: &[crate::rule::ParsedFile]) -> Result<Self, crate::ConfigError> {
+        let mut o = EngineOptions::default();
+        for f in files {
+            let c = &f.config;
+            if let Some(t) = &c.terms {
+                o.terms.extend(t.values.iter().cloned());
+                if let Some(cs) = t.case_sensitive {
+                    o.terms_case_sensitive = cs;
+                }
+                if let Some(l) = &t.label {
+                    o.term_label = l.clone();
+                }
+                if let Some(sev) = t.severity {
+                    o.term_severity = sev;
+                }
+            }
+            if let Some(k) = &c.keys {
+                o.extra_keys.extend(k.names.iter().cloned());
+            }
+            o.disabled.extend(c.disable.iter().cloned());
+            if let Some(safe) = &c.safe {
+                o.safe.add(safe, &f.origin)?;
+            }
+        }
+        Ok(o)
     }
 }
 
@@ -60,6 +108,7 @@ impl Default for EngineOptions {
 #[derive(Debug, Clone)]
 pub struct Engine {
     rules: Vec<Rule>,
+    rule_index: HashMap<RuleId, usize>,
     /// Keyword automaton over all rules' keywords (ASCII case-insensitive).
     keywords: Option<AhoCorasick>,
     /// For each keyword pattern id, the rules that own it.
@@ -70,6 +119,7 @@ pub struct Engine {
     kv: KvDetector,
     terms: Option<TermDetector>,
     disabled: HashSet<String>,
+    safe: SafeList,
 }
 
 impl Engine {
@@ -79,7 +129,7 @@ impl Engine {
         Engine::with_options(rules, hash_key, EngineOptions::default())
     }
 
-    /// Builds an engine with terms, extra keys and disabled ids.
+    /// Builds an engine with terms, extra keys, disabled ids and a safe list.
     pub fn with_options(rules: Vec<Rule>, hash_key: [u8; 32], opts: EngineOptions) -> Engine {
         let rules: Vec<Rule> = rules
             .into_iter()
@@ -109,8 +159,14 @@ impl Engine {
                 .build(&patterns)
                 .expect("keyword automaton builds from plain strings")
         });
+        let rule_index = rules
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (r.id.clone(), i))
+            .collect();
         Engine {
             rules,
+            rule_index,
             keywords,
             keyword_rules,
             always,
@@ -123,11 +179,16 @@ impl Engine {
                 opts.term_severity,
             ),
             disabled: opts.disabled,
+            safe: opts.safe,
         }
     }
 
     pub fn rules(&self) -> &[Rule] {
         &self.rules
+    }
+
+    fn rule(&self, id: &RuleId) -> Option<&Rule> {
+        self.rule_index.get(id).map(|&i| &self.rules[i])
     }
 
     /// Indices of rules whose keyword pre-check passes on `input`.
@@ -152,8 +213,15 @@ impl Engine {
             .collect()
     }
 
-    /// Scans `input` and returns findings sorted by position.
+    /// Scans `input` and returns resolved findings sorted by position.
+    /// Actions are still `Allow`; the policy step sets them.
     pub fn scan(&self, input: &[u8], ctx: &ScanContext) -> Vec<Finding> {
+        let raw = self.detect(input, ctx, 0);
+        self.resolve(input, raw)
+    }
+
+    /// Layers 1–4 on one buffer (recursing into decoded tokens).
+    fn detect(&self, input: &[u8], ctx: &ScanContext, depth: usize) -> Vec<Finding> {
         let mut findings = Vec::new();
         for i in self.candidate_rules(input) {
             let rule = &self.rules[i];
@@ -163,20 +231,17 @@ impl Engine {
                 continue;
             }
             for m in rule.find_all(input) {
-                let value = &input[m.secret.clone()];
-                findings.push(Finding {
-                    rule_id: rule.id.clone(),
-                    source: rule.source.clone(),
-                    category: rule.category,
-                    severity: rule.severity,
-                    confidence: m.confidence,
-                    layer: Layer::KnownFormat,
-                    span: m.secret,
-                    preview: mask(value),
-                    action: Action::Allow,
-                    value_hash: self.value_hash(value),
-                    label: rule.label.clone(),
-                });
+                findings.push(self.finding(
+                    input,
+                    rule.id.clone(),
+                    rule.source.clone(),
+                    rule.category,
+                    rule.severity,
+                    m.confidence,
+                    Layer::KnownFormat,
+                    m.secret,
+                    rule.label.clone(),
+                ));
             }
         }
         let mut candidates = Vec::new();
@@ -190,41 +255,207 @@ impl Engine {
                 findings.push(self.candidate_finding(input, c));
             }
         }
-        findings.sort_by_key(|f| {
-            (
-                f.span.start,
-                std::cmp::Reverse(f.span.end),
-                std::cmp::Reverse(f.severity),
-                std::cmp::Reverse(f.layer.priority()),
-            )
-        });
-        // Identical spans: keep the first (highest severity) only. Full
-        // overlap resolution comes with the safe-list step.
-        findings.dedup_by(|b, a| a.span == b.span);
+        findings.retain(|f| self.keep(input, f, ctx));
+
+        // Decode-then-scan.
+        if depth < MAX_DECODE_DEPTH {
+            for d in encoded::find(input) {
+                let covered = findings
+                    .iter()
+                    .any(|f| f.span.start <= d.span.start && f.span.end >= d.span.end);
+                if covered {
+                    continue;
+                }
+                let inner = self.resolve(&d.bytes, self.detect(&d.bytes, ctx, depth + 1));
+                let Some(best) = inner
+                    .iter()
+                    .filter(|f| f.severity >= Severity::Medium && f.layer != Layer::Entropy)
+                    .max_by_key(|f| (f.severity, f.confidence))
+                else {
+                    continue;
+                };
+                let mut label = format!("ENCODED_{}", best.label);
+                label.truncate(32);
+                findings.push(self.finding(
+                    input,
+                    best.rule_id.clone(),
+                    best.source.clone(),
+                    best.category,
+                    best.severity,
+                    best.confidence,
+                    Layer::Decoded(d.encoding),
+                    d.span,
+                    label,
+                ));
+            }
+        }
+
+        // Entropy, only at the top level and only where nothing else matched
+        // (PEM blocks of any kind, e.g. public keys, count as covered).
+        if depth == 0 && !self.disabled.contains(entropy::ENTROPY_ID) {
+            let mut covered: Vec<Range<usize>> = findings.iter().map(|f| f.span.clone()).collect();
+            covered.extend(pem::blocks(input));
+            let mut cands = Vec::new();
+            entropy::detect(input, &covered, &mut cands);
+            for c in cands {
+                let f = self.candidate_finding(input, c);
+                if self.keep(input, &f, ctx) {
+                    findings.push(f);
+                }
+            }
+        }
         findings
     }
 
+    /// Safe list, placeholder-like values and documented examples.
+    fn keep(&self, input: &[u8], f: &Finding, ctx: &ScanContext) -> bool {
+        let value = &input[f.span.clone()];
+        if self
+            .safe
+            .check(f.rule_id.as_str(), value, ctx.path.as_deref())
+            .is_some()
+        {
+            return false;
+        }
+        // Placeholders and references are never secrets (terms are literal).
+        if f.layer != Layer::Term
+            && !matches!(f.layer, Layer::Decoded(_))
+            && !plausible_value(value)
+        {
+            return false;
+        }
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finding(
+        &self,
+        input: &[u8],
+        rule_id: RuleId,
+        source: RuleSource,
+        category: crate::Category,
+        severity: Severity,
+        confidence: Confidence,
+        layer: Layer,
+        span: Range<usize>,
+        label: String,
+    ) -> Finding {
+        let value = &input[span.clone()];
+        let confidence = if is_documented_example(category, value) {
+            Confidence::Low
+        } else {
+            confidence
+        };
+        Finding {
+            rule_id,
+            source,
+            category,
+            severity,
+            confidence,
+            layer,
+            preview: mask(value),
+            action: Action::Allow,
+            value_hash: self.value_hash(value),
+            label,
+            span,
+        }
+    }
+
     fn candidate_finding(&self, input: &[u8], c: Candidate) -> Finding {
-        let value = &input[c.span.clone()];
         let source = match c.detector {
             crate::detect::terms::TERM_ID | crate::detect::kv::CUSTOM_KEY_ID => RuleSource::User,
             _ => RuleSource::Builtin {
                 pack: "detectors".into(),
             },
         };
-        Finding {
-            rule_id: RuleId::new(c.detector),
+        self.finding(
+            input,
+            RuleId::new(c.detector),
             source,
-            category: c.category,
-            severity: c.severity,
-            confidence: c.confidence,
-            layer: c.layer,
-            preview: mask(value),
-            action: Action::Allow,
-            value_hash: self.value_hash(value),
-            label: c.label,
-            span: c.span,
+            c.category,
+            c.severity,
+            c.confidence,
+            c.layer,
+            c.span,
+            c.label,
+        )
+    }
+
+    /// Rank used to pick the finding whose metadata survives an overlap.
+    fn rank(&self, f: &Finding) -> (Severity, Confidence, u8, u8, u8, usize) {
+        let rule = self.rule(&f.rule_id);
+        let specific = u8::from(rule.is_some_and(|r| !r.keywords.is_empty()));
+        let own_pack =
+            u8::from(!matches!(&f.source, RuleSource::Builtin { pack } if pack == "gitleaks"));
+        (
+            f.severity,
+            f.confidence,
+            f.layer.priority(),
+            specific,
+            own_pack,
+            f.span.len(),
+        )
+    }
+
+    /// Overlap resolution: superseded findings are dropped; remaining
+    /// overlapping findings merge into their union span, keeping the
+    /// metadata of the highest-ranked one, so nothing leaks through a
+    /// partial overlap.
+    fn resolve(&self, input: &[u8], mut findings: Vec<Finding>) -> Vec<Finding> {
+        let overlaps =
+            |a: &Finding, b: &Finding| a.span.start < b.span.end && b.span.start < a.span.end;
+        let superseded: Vec<bool> = findings
+            .iter()
+            .map(|f| {
+                findings.iter().any(|g| {
+                    overlaps(f, g)
+                        && self
+                            .rule(&g.rule_id)
+                            .is_some_and(|r| r.supersedes.contains(&f.rule_id))
+                })
+            })
+            .collect();
+        let mut i = 0;
+        findings.retain(|_| {
+            let keep = !superseded[i];
+            i += 1;
+            keep
+        });
+        findings.sort_by_key(|f| (f.span.start, std::cmp::Reverse(f.span.end)));
+
+        let mut out: Vec<Finding> = Vec::with_capacity(findings.len());
+        let mut group: Vec<Finding> = Vec::new();
+        let mut group_end = 0;
+        let flush = |group: &mut Vec<Finding>, out: &mut Vec<Finding>| {
+            if group.is_empty() {
+                return;
+            }
+            let start = group.iter().map(|f| f.span.start).min().unwrap_or(0);
+            let end = group.iter().map(|f| f.span.end).max().unwrap_or(0);
+            let mut best = group
+                .drain(..)
+                .max_by_key(|f| self.rank(f))
+                .expect("group is not empty");
+            if best.span != (start..end) {
+                best.span = start..end;
+                best.preview = mask(&input[start..end]);
+                best.value_hash = self.value_hash(&input[start..end]);
+            }
+            out.push(best);
+        };
+        for f in findings {
+            if !group.is_empty() && f.span.start >= group_end {
+                flush(&mut group, &mut out);
+            }
+            group_end = if group.is_empty() {
+                f.span.end
+            } else {
+                group_end.max(f.span.end)
+            };
+            group.push(f);
         }
+        flush(&mut group, &mut out);
+        out
     }
 
     /// Keyed hash of a value (HMAC-SHA256 with the engine's hash key).
@@ -319,6 +550,117 @@ pattern = '''[a-z]+@[a-z]+\.org'''
                 "kv.custom-key:SECRET"
             ]
         );
+    }
+
+    const OVERLAP_RULES: &str = r#"version = 1
+[[rules]]
+id = "own.token"
+category = "secret"
+severity = "high"
+pattern = '''\b(tk_)([a-z0-9]{16})\b'''
+secret_group = 2
+keywords = ["tk_"]
+supersedes = ["other.token"]
+
+[[rules]]
+id = "other.token"
+category = "secret"
+severity = "high"
+pattern = '''\btk_[a-z0-9]{16}\b'''
+keywords = ["tk_"]
+
+[[rules]]
+id = "low.word"
+category = "generic"
+severity = "low"
+pattern = '''\bab[a-z0-9]{6}'''
+
+[[rules]]
+id = "high.tail"
+category = "secret"
+severity = "critical"
+pattern = '''cd[a-z0-9]{6}\b'''
+"#;
+
+    fn overlap_engine() -> Engine {
+        let f = ParsedFile::parse(Origin::Builtin("t".into()), OVERLAP_RULES).unwrap();
+        Engine::new(compile_rules(&[f]).unwrap(), [0; 32])
+    }
+
+    fn spans(e: &Engine, input: &str) -> Vec<(String, String)> {
+        e.scan(input.as_bytes(), &ScanContext::default())
+            .into_iter()
+            .map(|f| (f.rule_id.to_string(), input[f.span].to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn supersedes_keeps_the_superseding_rules_shape() {
+        let e = overlap_engine();
+        assert_eq!(
+            spans(&e, "key tk_0123456789abcdef end"),
+            [("own.token".into(), "0123456789abcdef".into())]
+        );
+    }
+
+    #[test]
+    fn partial_overlap_merges_into_union_with_winner_metadata() {
+        // low.word matches "ab12cd34", high.tail matches "cd34ef56": they
+        // overlap partially; the union is redacted under the critical rule.
+        let e = overlap_engine();
+        assert_eq!(
+            spans(&e, "x ab12cd34ef56 y"),
+            [("high.tail".into(), "ab12cd34ef56".into())]
+        );
+    }
+
+    #[test]
+    fn safe_list_and_placeholders_suppress_findings() {
+        let f = ParsedFile::parse(
+            Origin::User("c".into()),
+            "version = 1\n[safe]\nregexes = ['^tk_9']\n[[rules]]\nid = \"r\"\ncategory = \"secret\"\nseverity = \"high\"\npattern = 'tk_[0-9a-z]{4}'\n",
+        )
+        .unwrap();
+        let opts = EngineOptions::from_files(std::slice::from_ref(&f)).unwrap();
+        let e = Engine::with_options(compile_rules(&[f]).unwrap(), [0; 32], opts);
+        let got = spans(&e, "tk_9abc tk_1abc DB_PASSWORD=${DB_PASSWORD}");
+        assert_eq!(got, [("r".into(), "tk_1abc".into())]);
+    }
+
+    #[test]
+    fn decoded_findings_cover_the_whole_encoded_token() {
+        use base64::Engine as _;
+        let e = overlap_engine();
+        let token = base64::engine::general_purpose::STANDARD.encode("api tk_0123456789abcdef x");
+        let input = format!("blob={token};");
+        let f = e.scan(input.as_bytes(), &ScanContext::default());
+        assert_eq!(f.len(), 1);
+        assert_eq!(&input[f[0].span.clone()], token);
+        assert_eq!(f[0].layer, Layer::Decoded(crate::Encoding::Base64));
+        assert_eq!(f[0].label, "ENCODED_TOKEN");
+        assert_eq!(f[0].rule_id.as_str(), "own.token");
+    }
+
+    #[test]
+    fn documented_examples_are_low_confidence() {
+        let src = "version = 1\n[[rules]]\nid = \"ip\"\ncategory = \"ip\"\nseverity = \"low\"\npattern = '\\d+\\.\\d+\\.\\d+\\.\\d+'\n";
+        let f = ParsedFile::parse(Origin::Builtin("t".into()), src).unwrap();
+        let e = Engine::new(compile_rules(&[f]).unwrap(), [0; 32]);
+        let f = e.scan(b"192.0.2.10 and 93.184.216.34", &ScanContext::default());
+        assert_eq!(f[0].confidence, Confidence::Low);
+        assert_eq!(f[1].confidence, Confidence::High);
+    }
+
+    #[test]
+    fn entropy_only_where_nothing_else_matched() {
+        let e = overlap_engine();
+        let f = e.scan(
+            b"tk_0123456789abcdef and x9Kq2LmP7vRt4ZbW8nYc3HdJ6sFg",
+            &ScanContext::default(),
+        );
+        let ids: Vec<&str> = f.iter().map(|f| f.rule_id.as_str()).collect();
+        assert_eq!(ids, ["own.token", "entropy.high-entropy-string"]);
+        assert_eq!(f[1].confidence, Confidence::Low);
     }
 
     #[test]

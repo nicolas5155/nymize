@@ -52,6 +52,31 @@ fn is_base64_line(line: &[u8]) -> bool {
         || t.starts_with(b"Comment:")
 }
 
+/// Spans of all complete `-----BEGIN X----- … -----END X-----` blocks, of any
+/// kind (public keys too). Used to keep the entropy layer out of them.
+pub fn blocks(input: &[u8]) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while let Some(b) = memchr::memmem::find(&input[pos..], BEGIN) {
+        let start = pos + b;
+        let Some((_, label)) = begin_label(&input[start..]) else {
+            break;
+        };
+        let mut end_marker = b"-----END ".to_vec();
+        end_marker.extend_from_slice(label);
+        end_marker.extend_from_slice(DASHES);
+        match memchr::memmem::find(&input[start..], &end_marker) {
+            Some(e) => {
+                let end = start + e + end_marker.len();
+                out.push(start..end);
+                pos = end;
+            }
+            None => pos = start + BEGIN.len(),
+        }
+    }
+    out
+}
+
 pub fn detect(input: &[u8], out: &mut Vec<Candidate>) {
     if memchr::memmem::find(input, BEGIN).is_none() {
         return;

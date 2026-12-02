@@ -1,0 +1,15 @@
+# Kubernetes secret (values are base64)
+apiVersion: v1
+kind: Secret
+data:
+  DATABASE_URL: ⟦secrets.url-credentials:{{b64:postgres://app:{{gen:alnum16}}@db:5432/app}}⟧
+  GITHUB_TOKEN: ⟦secrets.github-token:{{b64:ghp_{{gen:alnum36}}}}⟧
+
+# a whole .env file pasted as base64
+ENV_B64=⟦kv.secret-assignment:{{b64:API_SECRET={{gen:alnum24}}}}⟧
+
+# hex-encoded config blob
+blob: ⟦kv.secret-assignment:{{hex:password={{gen:alnum14}}}}⟧
+
+# URL-encoded JSON in a query string
+GET /callback?state=⟦kv.secret-assignment:{{pct:{"refresh_token":"{{gen:alnum32}}"} }}⟧ HTTP/1.1

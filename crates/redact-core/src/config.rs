@@ -144,6 +144,9 @@ pub struct RuleDef {
     pub formatter: Option<Formatter>,
     /// Path globs where the rule applies; `!glob` excludes.
     pub paths: Option<Vec<String>>,
+    /// Rule ids this rule replaces when both match overlapping text (this
+    /// rule's span and shape win, e.g. `sk-proj-<OPENAI_KEY_1>`).
+    pub supersedes: Option<Vec<String>>,
     pub tests: Option<RuleTests>,
 }
 

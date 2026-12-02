@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use redact_core::{Engine, compile_rules};
 use serde::{Deserialize, Serialize};
 
 use crate::corpus::{self, Case};
@@ -201,14 +200,14 @@ pub fn compare_gitleaks(args: &[String]) -> ExitCode {
         }
     }
 
-    let rules = match redact_rules::load(None).and_then(|f| compile_rules(&f)) {
-        Ok(r) => r,
+    let engine = match crate::eval::build_engine() {
+        Ok(e) => e,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
-    let ours = evaluate(&Engine::new(rules, [0; 32]), &cases);
+    let ours = evaluate(&engine, &cases);
 
     let mut md = String::from("## redact vs gitleaks (same corpus)\n\n");
     md.push_str("| tool | expected | found | recall | precision | false positives |\n|---|---:|---:|---:|---:|---:|\n");
