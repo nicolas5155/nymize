@@ -11,6 +11,7 @@ pub mod engine;
 pub mod error;
 pub mod finding;
 pub mod mask;
+pub mod policy;
 pub mod rule;
 pub mod safe;
 pub mod testgen;
@@ -22,6 +23,7 @@ pub use engine::{Engine, EngineOptions, ScanContext};
 pub use error::{ConfigError, Origin};
 pub use finding::{Finding, ValueHash};
 pub use mask::{MaskedPreview, mask};
+pub use policy::{LevelPolicy, LevelSource, action};
 pub use rule::{
     LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,
 };

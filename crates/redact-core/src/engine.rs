@@ -8,8 +8,7 @@
 //! 4. filters: safe list, placeholder-like values, documented examples
 //!    (downgraded to low confidence)
 //! 5. overlap resolution (`supersedes`, then union of overlapping spans)
-//!
-//! The policy (level → action) is applied in a later step.
+//! 6. policy: effective level → action per finding
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -23,6 +22,7 @@ use crate::detect::terms::TermDetector;
 use crate::detect::{Candidate, encoded, entropy, pem};
 use crate::finding::{Finding, ValueHash};
 use crate::mask::mask;
+use crate::policy::{LevelPolicy, LevelSource, action};
 use crate::rule::Rule;
 use crate::safe::{SafeList, is_documented_example};
 use crate::types::{
@@ -57,6 +57,8 @@ pub struct EngineOptions {
     pub disabled: HashSet<String>,
     /// Safe list from all config layers.
     pub safe: SafeList,
+    /// Level settings from all config layers.
+    pub levels: LevelPolicy,
 }
 
 impl Default for EngineOptions {
@@ -69,6 +71,7 @@ impl Default for EngineOptions {
             extra_keys: Vec::new(),
             disabled: HashSet::new(),
             safe: SafeList::default(),
+            levels: LevelPolicy::default(),
         }
     }
 }
@@ -100,6 +103,7 @@ impl EngineOptions {
                 o.safe.add(safe, &f.origin)?;
             }
         }
+        o.levels = LevelPolicy::from_files(files)?;
         Ok(o)
     }
 }
@@ -120,6 +124,7 @@ pub struct Engine {
     terms: Option<TermDetector>,
     disabled: HashSet<String>,
     safe: SafeList,
+    levels: LevelPolicy,
 }
 
 impl Engine {
@@ -180,6 +185,7 @@ impl Engine {
             ),
             disabled: opts.disabled,
             safe: opts.safe,
+            levels: opts.levels,
         }
     }
 
@@ -213,11 +219,22 @@ impl Engine {
             .collect()
     }
 
-    /// Scans `input` and returns resolved findings sorted by position.
-    /// Actions are still `Allow`; the policy step sets them.
+    /// Scans `input` and returns resolved findings, sorted by position,
+    /// with their action set by the effective level.
     pub fn scan(&self, input: &[u8], ctx: &ScanContext) -> Vec<Finding> {
         let raw = self.detect(input, ctx, 0);
-        self.resolve(input, raw)
+        let mut findings = self.resolve(input, raw);
+        let (level, _) = self.level(ctx);
+        for f in &mut findings {
+            f.action = action(level, f.severity, f.confidence);
+        }
+        findings
+    }
+
+    /// Effective level for `ctx` and where it came from.
+    pub fn level(&self, ctx: &ScanContext) -> (Level, LevelSource) {
+        self.levels
+            .resolve(ctx.level, ctx.client, ctx.path.as_deref())
     }
 
     /// Layers 1–4 on one buffer (recursing into decoded tokens).
@@ -661,6 +678,31 @@ pattern = '''cd[a-z0-9]{6}\b'''
         let ids: Vec<&str> = f.iter().map(|f| f.rule_id.as_str()).collect();
         assert_eq!(ids, ["own.token", "entropy.high-entropy-string"]);
         assert_eq!(f[1].confidence, Confidence::Low);
+    }
+
+    #[test]
+    fn actions_follow_the_level() {
+        let f = ParsedFile::parse(
+            Origin::User("c".into()),
+            "version = 1\n[levels]\nagent = \"strict\"\n",
+        )
+        .unwrap();
+        let mut opts = EngineOptions::from_files(std::slice::from_ref(&f)).unwrap();
+        opts.terms = vec!["nightingale".into()];
+        opts.term_severity = Severity::Medium;
+        let e = Engine::with_options(Vec::new(), [0; 32], opts);
+        let cli = e.scan(b"nightingale", &ScanContext::default());
+        assert_eq!(cli[0].action, Action::Redact); // balanced: medium/high → redact
+        let relaxed = ScanContext {
+            level: Some(Level::Relaxed),
+            ..Default::default()
+        };
+        assert_eq!(e.scan(b"nightingale", &relaxed)[0].action, Action::Warn);
+        let agent = ScanContext {
+            client: Client::Agent("claude-code"),
+            ..Default::default()
+        };
+        assert_eq!(e.level(&agent).0, Level::Strict);
     }
 
     #[test]
