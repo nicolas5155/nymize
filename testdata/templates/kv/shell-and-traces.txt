@@ -1,0 +1,14 @@
+$ psql "host=db user=app password=⟦kv.secret-assignment:{{gen:alnum16}}⟧ dbname=app"
+$ vault login --token ⟦secrets.cli-secret-flag:{{gen:alnum26}}⟧
+$ mysql -u root --password=⟦secrets.cli-secret-flag:{{gen:alnum12}}⟧ shop
+Traceback (most recent call last):
+  File "/home/⟦pii.home-path-user:{{gen:lower7}}⟧/projects/shop/app.py", line 42, in <module>
+  File "/Users/⟦pii.home-path-user:{{gen:lower6}}⟧/venv/lib/python3.12/site-packages/x.py", line 7
+⟦pem.certificate:-----BEGIN CERTIFICATE-----
+MIIDdzCCAl+gAwIBAgIEAgAAuTANBgkqhkiG9w0BAQUFADBaMQswCQYDVQQGEwJJ
+-----END CERTIFICATE-----⟧
+pasted the start of the key: ⟦pem.private-key:-----BEGIN PRIVATE KEY-----
+{{gen:b64x64}}
+{{gen:b64x64}}⟧
+
+thanks!

@@ -1,0 +1,18 @@
+# docker-compose.yml
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ⟦kv.secret-assignment:{{gen:alnum16}}⟧
+      MYSQL_ROOT_PASSWORD: "⟦kv.secret-assignment:{{gen:alnum12}}-{{gen:digits4}}⟧"
+  api:
+    environment:
+      - SESSION_SECRET=⟦kv.secret-assignment:{{gen:hex32}}⟧
+      - JWT_SIGNING_KEY_SECRET='⟦kv.secret-assignment:{{gen:alnum24}}⟧'
+
+# settings.py
+SECRET_KEY = "⟦kv.secret-assignment:{{gen:alnum40}}⟧"
+EMAIL_HOST_PASSWORD = '⟦kv.secret-assignment:{{gen:alnum14}}⟧'
+
+# appsettings.json
+{ "ConnectionStrings": { "Default": "Server=db;User Id=app;Password=⟦kv.secret-assignment:{{gen:alnum18}}⟧;" },
+  "Jwt": { "Secret": "⟦kv.secret-assignment:{{gen:b64x44}}⟧" } }

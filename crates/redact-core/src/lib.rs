@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+pub mod detect;
 pub mod engine;
 pub mod error;
 pub mod finding;
@@ -16,7 +17,7 @@ pub mod types;
 pub mod validate;
 
 pub use config::{ConfigFile, Formatter, RuleDef, Validator};
-pub use engine::{Engine, ScanContext};
+pub use engine::{Engine, EngineOptions, ScanContext};
 pub use error::{ConfigError, Origin};
 pub use finding::{Finding, ValueHash};
 pub use mask::{MaskedPreview, mask};

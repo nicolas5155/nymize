@@ -1,15 +1,22 @@
-//! The detection engine. Step 4: known-format rules with a shared keyword
-//! pre-check. Later layers (PEM, key/value, format-aware, decode, entropy,
-//! safe lists, overlap resolution, policy) are added in later steps.
+//! The detection engine.
+//!
+//! Layers so far: known-format rules (shared keyword pre-check), PEM blocks,
+//! key/value context and cookies, user terms. Decode-then-scan, entropy,
+//! safe lists, overlap resolution and policy are added in later steps.
+
+use std::collections::HashSet;
 
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
+use crate::detect::kv::KvDetector;
+use crate::detect::terms::TermDetector;
+use crate::detect::{Candidate, pem};
 use crate::finding::{Finding, ValueHash};
 use crate::mask::mask;
 use crate::rule::Rule;
-use crate::types::{Action, Client, Format, Layer, Level};
+use crate::types::{Action, Client, Format, Layer, Level, RuleId, RuleSource, Severity};
 
 /// Per-call context.
 #[derive(Debug, Clone, Default)]
@@ -20,6 +27,33 @@ pub struct ScanContext {
     /// Explicit level override (e.g. `--level`).
     pub level: Option<Level>,
     pub format: Option<Format>,
+}
+
+/// Engine settings that come from config but are not rules.
+#[derive(Debug, Clone)]
+pub struct EngineOptions {
+    /// Literal terms (`[terms] values` plus the lines of `[terms] files`).
+    pub terms: Vec<String>,
+    pub terms_case_sensitive: bool,
+    pub term_label: String,
+    pub term_severity: Severity,
+    /// Extra secret key names (`[keys] names`).
+    pub extra_keys: Vec<String>,
+    /// Disabled rule and detector ids.
+    pub disabled: HashSet<String>,
+}
+
+impl Default for EngineOptions {
+    fn default() -> Self {
+        EngineOptions {
+            terms: Vec::new(),
+            terms_case_sensitive: false,
+            term_label: "TERM".into(),
+            term_severity: Severity::High,
+            extra_keys: Vec::new(),
+            disabled: HashSet::new(),
+        }
+    }
 }
 
 /// Compiled engine. Cheap to share; scanning takes `&self`.
@@ -33,12 +67,24 @@ pub struct Engine {
     /// Rules without keywords: always run.
     always: Vec<usize>,
     hash_key: [u8; 32],
+    kv: KvDetector,
+    terms: Option<TermDetector>,
+    disabled: HashSet<String>,
 }
 
 impl Engine {
     /// Builds an engine over compiled `rules`. `hash_key` keys the
     /// [`ValueHash`] of findings (the vault/project key in real use).
     pub fn new(rules: Vec<Rule>, hash_key: [u8; 32]) -> Engine {
+        Engine::with_options(rules, hash_key, EngineOptions::default())
+    }
+
+    /// Builds an engine with terms, extra keys and disabled ids.
+    pub fn with_options(rules: Vec<Rule>, hash_key: [u8; 32], opts: EngineOptions) -> Engine {
+        let rules: Vec<Rule> = rules
+            .into_iter()
+            .filter(|r| !opts.disabled.contains(r.id.as_str()))
+            .collect();
         let mut patterns: Vec<String> = Vec::new();
         let mut keyword_rules: Vec<Vec<usize>> = Vec::new();
         let mut always = Vec::new();
@@ -69,6 +115,14 @@ impl Engine {
             keyword_rules,
             always,
             hash_key,
+            kv: KvDetector::new(&opts.extra_keys),
+            terms: TermDetector::new(
+                &opts.terms,
+                opts.terms_case_sensitive,
+                &opts.term_label,
+                opts.term_severity,
+            ),
+            disabled: opts.disabled,
         }
     }
 
@@ -121,22 +175,56 @@ impl Engine {
                     preview: mask(value),
                     action: Action::Allow,
                     value_hash: self.value_hash(value),
+                    label: rule.label.clone(),
                 });
             }
         }
-        findings.sort_by(|a, b| {
+        let mut candidates = Vec::new();
+        pem::detect(input, &mut candidates);
+        self.kv.detect(input, &mut candidates);
+        if let Some(t) = &self.terms {
+            t.detect(input, &mut candidates);
+        }
+        for c in candidates {
+            if !self.disabled.contains(c.detector) {
+                findings.push(self.candidate_finding(input, c));
+            }
+        }
+        findings.sort_by_key(|f| {
             (
-                a.span.start,
-                std::cmp::Reverse(a.span.end),
-                std::cmp::Reverse(a.severity),
+                f.span.start,
+                std::cmp::Reverse(f.span.end),
+                std::cmp::Reverse(f.severity),
+                std::cmp::Reverse(f.layer.priority()),
             )
-                .cmp(&(
-                    b.span.start,
-                    std::cmp::Reverse(b.span.end),
-                    std::cmp::Reverse(b.severity),
-                ))
         });
+        // Identical spans: keep the first (highest severity) only. Full
+        // overlap resolution comes with the safe-list step.
+        findings.dedup_by(|b, a| a.span == b.span);
         findings
+    }
+
+    fn candidate_finding(&self, input: &[u8], c: Candidate) -> Finding {
+        let value = &input[c.span.clone()];
+        let source = match c.detector {
+            crate::detect::terms::TERM_ID | crate::detect::kv::CUSTOM_KEY_ID => RuleSource::User,
+            _ => RuleSource::Builtin {
+                pack: "detectors".into(),
+            },
+        };
+        Finding {
+            rule_id: RuleId::new(c.detector),
+            source,
+            category: c.category,
+            severity: c.severity,
+            confidence: c.confidence,
+            layer: c.layer,
+            preview: mask(value),
+            action: Action::Allow,
+            value_hash: self.value_hash(value),
+            label: c.label,
+            span: c.span,
+        }
     }
 
     /// Keyed hash of a value (HMAC-SHA256 with the engine's hash key).
@@ -205,6 +293,32 @@ pattern = '''[a-z]+@[a-z]+\.org'''
         };
         let f = e.scan(b"tok_abcdefabcdef", &ctx);
         assert!(f.is_empty());
+    }
+
+    #[test]
+    fn detectors_terms_and_disable() {
+        let f = ParsedFile::parse(Origin::Builtin("test".into()), RULES).unwrap();
+        let opts = EngineOptions {
+            terms: vec!["Nightingale".into()],
+            extra_keys: vec!["x-internal-auth".into()],
+            disabled: [String::from("kv.cookie"), String::from("t.always")].into(),
+            ..Default::default()
+        };
+        let e = Engine::with_options(compile_rules(&[f]).unwrap(), [0; 32], opts);
+        let input = b"Nightingale\nDB_PASSWORD=pa55-w0rd-xyz\nx-internal-auth: abcd1234\nCookie: sid=0123456789\njane@example.org";
+        let ids: Vec<String> = e
+            .scan(input, &ScanContext::default())
+            .iter()
+            .map(|f| format!("{}:{}", f.rule_id, f.label))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "term:TERM",
+                "kv.secret-assignment:PASSWORD",
+                "kv.custom-key:SECRET"
+            ]
+        );
     }
 
     #[test]

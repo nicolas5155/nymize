@@ -1,0 +1,7 @@
+> GET /v1/orders?limit=20&access_token=⟦kv.secret-assignment:{{gen:alnum32}}⟧&page=2 HTTP/1.1
+> Host: api.example-shop.com
+> Authorization: Bearer ⟦secrets.authorization-header:{{gen:alnum48}}⟧
+> Cookie: sessionid=⟦kv.cookie:{{gen:alnum32}}⟧; theme=dark; csrftoken=⟦kv.cookie:{{gen:alnum32}}⟧
+< HTTP/1.1 200 OK
+< Set-Cookie: auth=⟦kv.cookie:{{gen:hex40}}⟧; Path=/; HttpOnly; Secure
+2026-11-30 ERROR payload={\"user\":\"bob\",\"password\":\"⟦kv.secret-assignment:{{gen:alnum14}}⟧\"}

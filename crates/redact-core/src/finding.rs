@@ -48,6 +48,8 @@ pub struct Finding {
     /// Set by the policy step; `Allow` until then.
     pub action: Action,
     pub value_hash: ValueHash,
+    /// Placeholder label, e.g. `EMAIL` → `<EMAIL_1>`.
+    pub label: String,
 }
 
 fn ser_span<S: Serializer>(span: &Range<usize>, s: S) -> Result<S::Ok, S::Error> {
@@ -79,6 +81,7 @@ mod tests {
             preview: mask(RAW.as_bytes()),
             action: Action::Redact,
             value_hash: ValueHash([0xab; 32]),
+            label: "OPENAI_KEY".into(),
         }
     }
 
