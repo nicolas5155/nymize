@@ -1,8 +1,29 @@
 #![allow(clippy::print_stderr, clippy::print_stdout)] // xtask is a developer CLI
-//! Developer tasks: import-gitleaks, gen-corpus, eval, compare-gitleaks, gen-schema.
+//! Developer tasks. Run with `cargo xtask <task>`.
+//!
+//! - `gen-schema [--check]`: (re)generate `schema/redact-config.v1.json`
 
-fn main() {
-    let task = std::env::args().nth(1).unwrap_or_default();
-    eprintln!("xtask: unknown task {task:?} (none implemented yet)");
-    std::process::exit(2);
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+mod schema;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let check = args.iter().any(|a| a == "--check");
+    match args.first().map(String::as_str) {
+        Some("gen-schema") => schema::run(check),
+        other => {
+            eprintln!("usage: cargo xtask gen-schema [--check]   (got {other:?})");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Workspace root (parent of the xtask crate).
+pub fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("xtask has a parent dir")
+        .to_path_buf()
 }

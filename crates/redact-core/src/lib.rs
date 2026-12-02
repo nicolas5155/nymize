@@ -5,12 +5,20 @@
 
 #![forbid(unsafe_code)]
 
+pub mod config;
+pub mod error;
 pub mod finding;
 pub mod mask;
+pub mod rule;
+pub mod testgen;
 pub mod types;
+pub mod validate;
 
+pub use config::{ConfigFile, Formatter, RuleDef, Validator};
+pub use error::{ConfigError, Origin};
 pub use finding::{Finding, ValueHash};
 pub use mask::{MaskedPreview, mask};
+pub use rule::{ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules};
 pub use types::{
     Action, Category, Client, Confidence, Encoding, Format, Layer, Level, ParseEnumError, RuleId,
     RuleSource, Severity,

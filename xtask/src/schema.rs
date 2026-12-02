@@ -1,0 +1,51 @@
+//! JSON schema for config files, for editor autocomplete (Taplo / Even Better TOML).
+
+use std::process::ExitCode;
+
+use redact_core::ConfigFile;
+
+pub const PATH: &str = "schema/redact-config.v1.json";
+
+/// Renders the schema as pretty JSON with a trailing newline.
+pub fn render() -> String {
+    let mut schema = schemars::schema_for!(ConfigFile);
+    schema.insert("title".into(), "redact config (version 1)".into());
+    schema.insert(
+        "description".into(),
+        "Config and rule file for redact: ~/.config/redact/config.toml, .redact.toml, or built-in packs."
+            .into(),
+    );
+    let mut s = serde_json::to_string_pretty(&schema).expect("schema serializes");
+    s.push('\n');
+    s
+}
+
+pub fn run(check: bool) -> ExitCode {
+    let path = crate::root().join(PATH);
+    let new = render();
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    if old == new {
+        println!("{PATH} is up to date");
+        return ExitCode::SUCCESS;
+    }
+    if check {
+        eprintln!("{PATH} is out of date; run `cargo xtask gen-schema`");
+        return ExitCode::FAILURE;
+    }
+    std::fs::write(&path, new).expect("write schema");
+    println!("wrote {PATH}");
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn checked_in_schema_is_up_to_date() {
+        let path = crate::root().join(super::PATH);
+        let on_disk = std::fs::read_to_string(path).unwrap_or_default();
+        assert!(
+            on_disk == super::render(),
+            "schema is out of date; run `cargo xtask gen-schema`"
+        );
+    }
+}

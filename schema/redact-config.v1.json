@@ -1,0 +1,521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "redact config (version 1)",
+  "description": "Config and rule file for redact: ~/.config/redact/config.toml, .redact.toml, or built-in packs.",
+  "type": "object",
+  "properties": {
+    "disable": {
+      "description": "Rule ids to disable. Weakens protection: needs `redact trust` in project files.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "keys": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KeysConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "level": {
+      "description": "Default inspection level.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Level"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "levels": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LevelsConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "packs": {
+      "description": "Built-in packs to enable (default: all general packs).",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "rules": {
+      "description": "New rules, or field-level overrides of existing rules with the same id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RuleDef"
+      }
+    },
+    "safe": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SafeConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "terms": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TermsConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "vault": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VaultConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "version": {
+      "description": "Format version. Must be 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "$defs": {
+    "Category": {
+      "description": "What kind of data a rule detects.",
+      "type": "string",
+      "enum": [
+        "secret",
+        "cloud",
+        "private_key",
+        "certificate",
+        "email",
+        "phone",
+        "credit_card",
+        "iban",
+        "ip",
+        "national_id",
+        "term",
+        "path",
+        "generic"
+      ]
+    },
+    "Confidence": {
+      "description": "Likelihood that a finding is real. Set per finding.",
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "Formatter": {
+      "description": "How a placeholder is rendered for a replaced value.",
+      "type": "string",
+      "enum": [
+        "plain",
+        "email",
+        "ipv4",
+        "ipv6",
+        "url-cred"
+      ]
+    },
+    "KeysConfig": {
+      "description": "Extra key names whose values are always secret.",
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Level": {
+      "description": "User-chosen inspection level; maps severity × confidence to an [`Action`].",
+      "type": "string",
+      "enum": [
+        "relaxed",
+        "balanced",
+        "strict"
+      ]
+    },
+    "LevelsConfig": {
+      "description": "Inspection level per client and per path glob.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cli": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathLevel"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PathLevel": {
+      "type": "object",
+      "properties": {
+        "glob": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "glob",
+        "level"
+      ]
+    },
+    "RuleDef": {
+      "description": "A rule definition. For a new id, `pattern`, `category` and `severity` are\nrequired; for an existing id, every given field overrides the original.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Category"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "description": "Confidence of a match (default \"high\"; \"medium\" for generic rules).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "formatter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Formatter"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "keywords": {
+          "description": "Case-insensitive pre-check: the regex runs only if one keyword occurs.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_entropy": {
+          "description": "Minimum Shannon entropy (bits per byte) of the secret.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "paths": {
+          "description": "Path globs where the rule applies; `!glob` excludes.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "pattern": {
+          "description": "Rust `regex` syntax (linear time). Matched on bytes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "placeholder": {
+          "description": "Placeholder label, e.g. \"OPENAI_KEY\" → `<OPENAI_KEY_1>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "secret_group": {
+          "description": "Capture group holding the secret (default 0 = whole match). Only this part is replaced.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Severity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleTests"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Validator"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "RuleSafe": {
+      "type": "object",
+      "properties": {
+        "hashes": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "regexes": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule"
+      ]
+    },
+    "RuleTests": {
+      "description": "Inline rule tests. `{{gen:NAME}}` expands to generated fake data.",
+      "type": "object",
+      "properties": {
+        "match": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "no_match": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SafeConfig": {
+      "description": "Values that are never reported. Every entry weakens protection.",
+      "type": "object",
+      "properties": {
+        "hashes": {
+          "description": "`sha256:<hex>` value hashes (written by \"remember my choice\").",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "regexes": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleSafe"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Severity": {
+      "description": "Impact if the value leaks. Set per rule.",
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "TermsConfig": {
+      "description": "Literal values that are always hidden.",
+      "type": "object",
+      "properties": {
+        "case_sensitive": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Files with one value per line.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "label": {
+          "description": "Placeholder label (default \"TERM\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Severity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "values": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Validator": {
+      "description": "Value validators for rules.",
+      "type": "string",
+      "enum": [
+        "none",
+        "luhn",
+        "iban",
+        "jwt"
+      ]
+    },
+    "VaultConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ttl": {
+          "description": "Entry lifetime since last use, e.g. \"7d\", \"12h\", \"30m\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
