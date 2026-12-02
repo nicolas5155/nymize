@@ -1,0 +1,82 @@
+#:schema ../../../schema/redact-config.v1.json
+# Built-in pack "pii-common": structured personal data used worldwide.
+version = 1
+
+[[rules]]
+id = "pii.email"
+description = "Email address"
+category = "email"
+severity = "medium"
+pattern = '''\b[A-Za-z0-9._%+\-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.){1,8}[A-Za-z]{2,24}\b'''
+keywords = ["@"]
+placeholder = "EMAIL"
+formatter = "email"
+[rules.tests]
+match = ["contact: {{gen:lower8}}.{{gen:lower6}}@corp-mail.co.uk", "<{{gen:lower5}}@gmail.com>"]
+no_match = ["user@localhost", "@mention", "a@b.c"]
+
+[[rules]]
+id = "pii.credit-card"
+description = "Payment card number (Luhn-validated)"
+category = "credit_card"
+severity = "high"
+confidence = "medium"
+pattern = '''\b(?:\d[ \-]?){11,18}\d\b'''
+validator = "luhn"
+placeholder = "CARD"
+[rules.tests]
+match = ["card {{gen:luhn16}} exp 12/29"]
+no_match = ["order 1234567890123456", "1234 5678"]
+
+[[rules]]
+id = "pii.iban"
+description = "IBAN (checksum-validated)"
+category = "iban"
+severity = "high"
+confidence = "medium"
+pattern = '''\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b'''
+validator = "iban"
+placeholder = "IBAN"
+[rules.tests]
+match = ["IBAN: {{gen:iban-de}}"]
+no_match = ["DE00123456789012345678", "AB12"]
+
+[[rules]]
+id = "pii.phone"
+description = "Phone number in international (+CC / 00CC) or US (NXX) NXX-XXXX format"
+category = "phone"
+severity = "medium"
+confidence = "medium"
+pattern = '''(?:(?:\+|\b00)[1-9]\d{0,2}[ .\-]?(?:\(\d{1,4}\)[ .\-]?)?\d{2,4}(?:[ .\-]?\d{2,4}){2,3}|\(\d{3}\) ?\d{3}-\d{4})\b'''
+placeholder = "PHONE"
+[rules.tests]
+match = ["call +49 30 1234 5678", "tel: +1-202-555-0143", "(202) 555-0143", "0044 20 7946 0958"]
+no_match = ["version 1.2.3", "2024-01-15", "id 12345678"]
+
+[[rules]]
+id = "ip.v4"
+description = "IPv4 address"
+category = "ip"
+severity = "low"
+confidence = "medium"
+pattern = '''\b(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}\b'''
+keywords = ["."]
+placeholder = "IP"
+formatter = "ipv4"
+[rules.tests]
+match = ["host 10.0.1.23 up", "from 8.8.8.8:53"]
+no_match = ["256.1.1.1", "1.2.3"]
+
+[[rules]]
+id = "ip.v6"
+description = "IPv6 address (full form or with ::)"
+category = "ip"
+severity = "low"
+confidence = "medium"
+pattern = '''(?i)(?:\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b)'''
+keywords = [":"]
+placeholder = "IP"
+formatter = "ipv6"
+[rules.tests]
+match = ["addr 2001:0db8:85a3:0000:0000:8a2e:0370:7334", "via fe80::1ff:fe23:4567:890a"]
+no_match = ["time 12:30:45", "std::string", "Foo::bar()"]

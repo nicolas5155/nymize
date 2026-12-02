@@ -3,7 +3,7 @@
 //! Templates use `{{gen:NAME}}`, so no secret-shaped strings need to be
 //! committed (GitHub push protection would otherwise reject them).
 //!
-//! Names: `alnumN`, `upperN`, `lowerN`, `hexN`, `digitsN`, `b64N`,
+//! Names: `alnumN`, `upperN`, `lowerN`, `hexN`, `digitsN`, `b64xN`,
 //! `aws-akid`, `luhn16`, `iban-de`, `jwt`.
 
 /// Small deterministic PRNG (SplitMix64). Not for cryptographic use.
@@ -66,7 +66,7 @@ impl Gen {
         if let Some(n) = sized("digits") {
             return Some(self.chars(DIGITS, n));
         }
-        if let Some(n) = sized("b64") {
+        if let Some(n) = sized("b64x") {
             return Some(self.chars(B64, n));
         }
         match name {

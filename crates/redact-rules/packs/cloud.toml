@@ -1,0 +1,59 @@
+#:schema ../../../schema/redact-config.v1.json
+# Built-in pack "cloud": cloud provider credentials. Critical rules are never
+# downgraded by the inspection level.
+version = 1
+
+[[rules]]
+id = "cloud.aws-access-key-id"
+description = "AWS access key ID"
+category = "cloud"
+severity = "high"
+pattern = '''\b((?:AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b'''
+keywords = ["akia", "asia", "abia", "acca"]
+placeholder = "AWS_ACCESS_KEY_ID"
+[rules.tests]
+match = ["aws_access_key_id = {{gen:aws-akid}}", "key {{gen:aws-akid}},"]
+no_match = ["AKIA1234", "xAKIAABCDEFGHIJKLMNOP2"]
+
+[[rules]]
+id = "cloud.aws-secret-access-key"
+description = "AWS secret access key next to an aws/secret key name"
+category = "cloud"
+severity = "critical"
+pattern = '''(?i)aws.{0,20}?(?:secret|sk|private).{0,20}?["'\s:=]{1,5}([A-Za-z0-9/+]{40})(?:[^A-Za-z0-9/+=]|$)'''
+secret_group = 1
+keywords = ["aws"]
+min_entropy = 4.0
+placeholder = "AWS_SECRET_KEY"
+[rules.tests]
+match = [
+  "aws_secret_access_key = {{gen:b64x40}}",
+  'AWS_SECRET_ACCESS_KEY="{{gen:alnum40}}"',
+]
+no_match = ["aws_secret_access_key = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]
+
+[[rules]]
+id = "cloud.gcp-api-key"
+description = "Google Cloud API key"
+category = "cloud"
+severity = "high"
+pattern = '''\b(AIza[0-9A-Za-z_\-]{35})(?:[^0-9A-Za-z_\-]|$)'''
+secret_group = 1
+keywords = ["aiza"]
+placeholder = "GCP_API_KEY"
+[rules.tests]
+match = ["key=AIza{{gen:alnum35}}"]
+no_match = ["AIzaShort"]
+
+[[rules]]
+id = "cloud.azure-storage-key"
+description = "Azure storage account key in a connection string"
+category = "cloud"
+severity = "critical"
+pattern = '''(?i)AccountKey=([A-Za-z0-9+/]{86}==)'''
+secret_group = 1
+keywords = ["accountkey="]
+placeholder = "AZURE_STORAGE_KEY"
+[rules.tests]
+match = ["DefaultEndpointsProtocol=https;AccountName=x;AccountKey={{gen:alnum86}}==;EndpointSuffix=core.windows.net"]
+no_match = ["AccountKey=short=="]
