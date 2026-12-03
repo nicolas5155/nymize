@@ -27,16 +27,11 @@ problem() {
         exit 0
     fi
     case $event in
-        UserPromptSubmit)
-            # A JSON block, not exit 2: with exit 2 Claude Code keeps the
-            # raw prompt in the transcript.
-            printf '{"decision":"block","reason":"redact: %s. %s","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}\n' \
-                "$msg" "$(printf '%s' "$hint" | tr '\n' ' ')"
-            exit 0
-            ;;
-        UserPromptExpansion)
-            printf '{"decision":"block","reason":"redact: %s. %s"}\n' \
-                "$msg" "$(printf '%s' "$hint" | tr '\n' ' ')"
+        UserPromptSubmit | UserPromptExpansion)
+            # A JSON block, not exit 2: with exit 2 Claude Code shows and
+            # keeps the raw prompt ("Original prompt: …").
+            printf '{"decision":"block","reason":"redact: %s. %s","hookSpecificOutput":{"hookEventName":"%s","suppressOriginalPrompt":true}}\n' \
+                "$msg" "$(printf '%s' "$hint" | tr '\n' ' ')" "$event"
             exit 0
             ;;
     esac

@@ -279,6 +279,10 @@ pub fn failure(event: Event, payload: Option<&Value>, message: &str) -> (Option<
             Some(json!({
                 "decision": "block",
                 "reason": format!("{msg}\n{FAILURE_HINT}"),
+                "hookSpecificOutput": {
+                    "hookEventName": "UserPromptExpansion",
+                    "suppressOriginalPrompt": true,
+                }
             })),
             0,
         ),

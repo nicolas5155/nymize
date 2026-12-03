@@ -349,5 +349,9 @@ pub(super) fn expansion(payload: &Value, host: &mut dyn Host) -> Result<Option<V
     Ok(Some(json!({
         "decision": "block",
         "reason": reason,
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptExpansion",
+            "suppressOriginalPrompt": true,
+        }
     })))
 }

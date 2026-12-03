@@ -474,7 +474,9 @@ fn failures_fail_closed() {
             .starts_with("redact: bad config\n")
     );
     let (v, code) = failure(Event::UserPromptExpansion, None, "bad config");
-    assert_eq!((v.unwrap()["decision"].as_str(), code), (Some("block"), 0));
+    let v = v.unwrap();
+    assert_eq!((v["decision"].as_str(), code), (Some("block"), 0));
+    assert_eq!(v["hookSpecificOutput"]["suppressOriginalPrompt"], true);
     assert_eq!(failure(Event::PreToolUse, None, "bad config"), (None, 2));
     let payload = post(
         "Bash",

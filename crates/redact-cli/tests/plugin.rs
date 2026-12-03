@@ -116,17 +116,15 @@ fn shim_runs_the_cli_and_fails_closed() {
     assert!(o.stderr.contains("redact CLI was not found"), "{o:?}");
     // ... prompts with a JSON block that keeps the raw prompt out of the
     // transcript (exit 2 would not).
-    for (event, suppress) in [("UserPromptSubmit", true), ("UserPromptExpansion", false)] {
+    for event in ["UserPromptSubmit", "UserPromptExpansion"] {
         let o = shim(&e, event, &[], "{}");
         assert_eq!(o.code, 0, "{o:?}");
         let v: Value = serde_json::from_str(&o.stdout).unwrap();
         assert_eq!(v["decision"], "block");
         let reason = v["reason"].as_str().unwrap();
         assert!(reason.contains("not found") && reason.contains("cargo install"));
-        assert_eq!(
-            v["hookSpecificOutput"]["suppressOriginalPrompt"].as_bool(),
-            suppress.then_some(true)
-        );
+        assert_eq!(v["hookSpecificOutput"]["hookEventName"], event);
+        assert_eq!(v["hookSpecificOutput"]["suppressOriginalPrompt"], true);
     }
 
     // fail_mode=open: continue, and say so at session start.

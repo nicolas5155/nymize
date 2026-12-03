@@ -10,5 +10,9 @@ exit: 0
 exit: 0
 {
   "decision": "block",
-  "reason": "redact blocked /deploy: its arguments contain 1 sensitive value.\n  - secrets.cli-secret-flag z7CLs…k43 (high)\n\nCleaned arguments (saved in [TMP]/data/claude-code/cleaned-prompt.txt):\nstaging --token=<SECRET_1>\n\nRun /deploy again with the cleaned arguments."
+  "reason": "redact blocked /deploy: its arguments contain 1 sensitive value.\n  - secrets.cli-secret-flag z7CLs…k43 (high)\n\nCleaned arguments (saved in [TMP]/data/claude-code/cleaned-prompt.txt):\nstaging --token=<SECRET_1>\n\nRun /deploy again with the cleaned arguments.",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptExpansion",
+    "suppressOriginalPrompt": true
+  }
 }

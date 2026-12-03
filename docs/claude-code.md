@@ -59,9 +59,10 @@ Interactive session (`claude --plugin-dir plugin/redact`, Claude Code 2.1.335, s
 - [x] **History and transcript:** a prompt blocked with JSON `decision:block` + `suppressOriginalPrompt` is stored neither in `~/.claude/history.jsonl` nor in the transcript. A prompt resubmitted with `redact:allow ` is stored in both (it was sent).
 - [x] **Found and fixed:** "my password is …" was missed (the key/value layer only knew `=`/`:` forms; the entropy layer alone only warns at balanced). Prose forms are detected now.
 - [x] **Found and fixed:** when the CLI was missing, the shim blocked the prompt with exit 2, and Claude Code then kept the raw prompt in the transcript ("Original prompt: …"). Prompt-hook failures now block with JSON and `suppressOriginalPrompt`, in the shim and the CLI.
-- [ ] The `ask` dialog for `cat app.env`, with the redact reason and the `[plugin:redact]` label (the hook answers `ask`; the dialog itself was not confirmed).
-- [ ] The cleaned prompt on the clipboard (wl-copy / xclip) after the hook has exited.
-- [ ] A slash command with a secret argument (UserPromptExpansion payload and block).
+- [x] The `ask` dialog for `cat app.env` appears with the redact reason; after "yes" the output is redacted.
+- [x] Clipboard: in a terminal without `DISPLAY` / `WAYLAND_DISPLAY` (console, SSH) there is no clipboard redact can reach; the message then says "saved in <file>" and the clipboard is untouched. Copying to a clipboard on a desktop session is still unconfirmed.
+- [x] Slash command with a secret argument: blocked, with the masked finding and cleaned arguments. **Found and fixed:** Claude Code also echoed "Original prompt: /review …" (shown and kept in the transcript), because only UserPromptSubmit blocks set `suppressOriginalPrompt`. Claude Code 2.1.335 accepts it for UserPromptExpansion too; redact now sets it there (normal blocks, CLI failures, shim). Re-check pending.
+- [x] **Known gap:** a slash command is written to `~/.claude/history.jsonl` before the UserPromptExpansion hook runs, so a blocked slash command with a secret argument stays in local prompt history. Hooks cannot prevent this.
 - [ ] Whether the output of `!` shell commands (run by the user) goes through the tool hooks. The model suggested `! cat id_test`; the skill now tells it not to.
 
 ## `redact setup claude-code`
