@@ -2,6 +2,7 @@
 name = "xtask"
 version = "0.0.0"
 edition = "2024"
+license.workspace = true
 publish = false
 
 [lints]
@@ -9,8 +10,8 @@ workspace = true
 
 [dependencies]
 aho-corasick = "1.1.5"
-nymize-core = { version = "0.1.0", path = "../crates/nymize-core", features = ["schema"] }
-nymize-rules = { version = "0.1.0", path = "../crates/nymize-rules" }
+nymize-core = { workspace = true, features = ["schema"] }
+nymize-rules.workspace = true
 regex = "1.13.2"
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }

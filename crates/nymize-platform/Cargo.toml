@@ -11,9 +11,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-nymize-core = { path = "../nymize-core" }
-nymize-vault = { path = "../nymize-vault" }
-nymize-rules = { path = "../nymize-rules" }
+nymize-core.workspace = true
+nymize-vault.workspace = true
+nymize-rules.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 sha2 = "0.11.3"
 tempfile = "3.27.0"

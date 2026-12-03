@@ -20,7 +20,9 @@ repository's marketplace. Prebuilt binaries come later (see the end).
 ## Every release
 
 1. **Version.** Set the same `X.Y.Z` in:
-   - `Cargo.toml` (`[workspace.package] version`)
+   - `Cargo.toml` (`[workspace.package] version`, and the `version` of
+     each internal crate in `[workspace.dependencies]`; a mismatch stops
+     the build)
    - `plugin/nymize/.claude-plugin/plugin.json` (`version`)
    - `plugin/nymize/scripts/nymize-hook` (`want=X.Y`, the CLI versions the
      plugin accepts)

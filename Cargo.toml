@@ -10,6 +10,14 @@ license = "MIT"
 repository = "https://github.com/nicolas5155/nymize"
 rust-version = "1.88"
 
+[workspace.dependencies]
+# Internal crates: the version must match [workspace.package] version.
+nymize-core = { version = "0.1.0", path = "crates/nymize-core" }
+nymize-rules = { version = "0.1.0", path = "crates/nymize-rules" }
+nymize-vault = { version = "0.1.0", path = "crates/nymize-vault" }
+nymize-platform = { version = "0.1.0", path = "crates/nymize-platform" }
+nymize-agent = { version = "0.1.0", path = "crates/nymize-agent" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
