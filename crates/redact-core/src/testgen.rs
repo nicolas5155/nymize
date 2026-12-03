@@ -4,7 +4,8 @@
 //! committed (GitHub push protection would otherwise reject them).
 //!
 //! Names: `alnumN`, `upperN`, `lowerN`, `hexN`, `digitsN`, `b64xN`,
-//! `aws-akid`, `luhn16`, `iban-de`, `jwt`.
+//! `aws-akid`, `luhn16`, `iban-de`, `jwt`, `ssn`, `itin`, `de-tax-id`,
+//! `de-id-card` (random values that pass the format's checks).
 
 /// Small deterministic PRNG (SplitMix64). Not for cryptographic use.
 #[derive(Debug, Clone)]
@@ -74,6 +75,23 @@ impl Gen {
             "luhn16" => Some(self.luhn(16)),
             "iban-de" => Some(self.iban_de()),
             "jwt" => Some(self.jwt()),
+            "ssn" => Some(format!(
+                "{:03}-{:02}-{:04}",
+                100 + self.below(566),
+                1 + self.below(99),
+                1 + self.below(9999)
+            )),
+            "itin" => {
+                const GROUPS: &[usize] = &[50, 55, 65, 70, 78, 88, 90, 92, 94, 99];
+                Some(format!(
+                    "9{:02}-{:02}-{:04}",
+                    self.below(100),
+                    GROUPS[self.below(GROUPS.len())],
+                    self.below(10000)
+                ))
+            }
+            "de-tax-id" => Some(self.de_tax_id()),
+            "de-id-card" => Some(self.de_id_card()),
             _ => None,
         }
     }
@@ -98,6 +116,59 @@ impl Gen {
             .sum();
         d.push(((10 - sum % 10) % 10) as u8);
         d.iter().map(|x| char::from(b'0' + x)).collect()
+    }
+
+    fn de_tax_id(&mut self) -> String {
+        loop {
+            // 9 distinct digits, one of them twice, shuffled.
+            let mut pool: Vec<u32> = (0..10).collect();
+            for i in (1..pool.len()).rev() {
+                pool.swap(i, self.below(i + 1));
+            }
+            let mut d = pool[..9].to_vec();
+            d.push(d[self.below(9)]);
+            for i in (1..d.len()).rev() {
+                d.swap(i, self.below(i + 1));
+            }
+            if d[0] == 0 {
+                continue;
+            }
+            let mut product = 10;
+            for &x in &d {
+                let s = match (x + product) % 10 {
+                    0 => 10,
+                    s => s,
+                };
+                product = (s * 2) % 11;
+            }
+            d.push((11 - product) % 10);
+            return d
+                .iter()
+                .map(|x| char::from_digit(*x, 10).unwrap_or('0'))
+                .collect();
+        }
+    }
+
+    fn de_id_card(&mut self) -> String {
+        const FIRST: &[u8] = b"LMNPRTVWXY";
+        const REST: &[u8] = b"CFGHJKLMNPRTVWXYZ0123456789";
+        let mut s = String::from(char::from(FIRST[self.below(FIRST.len())]));
+        s.push_str(&self.chars(b"0123456789", 3));
+        s.push_str(&self.chars(REST, 5));
+        let sum: u32 = s
+            .bytes()
+            .enumerate()
+            .map(|(i, b)| {
+                let v = if b.is_ascii_digit() {
+                    u32::from(b - b'0')
+                } else {
+                    u32::from(b - b'A') + 10
+                };
+                v * [7, 3, 1][i % 3]
+            })
+            .sum();
+        s.push(char::from_digit(sum % 10, 10).unwrap_or('0'));
+        s
     }
 
     fn iban_de(&mut self) -> String {
@@ -241,7 +312,7 @@ fn expand_generators(template: &str, g: &mut Gen) -> Result<String, UnknownGener
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::validate::{iban, jwt, luhn};
+    use crate::validate::{de_id_card, de_tax_id, iban, itin, jwt, luhn, ssn};
 
     #[test]
     fn expansion_is_deterministic() {
@@ -261,6 +332,10 @@ mod tests {
             assert!(jwt(g.generate("jwt").unwrap().as_bytes()));
             let akid = g.generate("aws-akid").unwrap();
             assert!(akid.starts_with("AKIA") && akid.len() == 20);
+            assert!(ssn(g.generate("ssn").unwrap().as_bytes()));
+            assert!(itin(g.generate("itin").unwrap().as_bytes()));
+            assert!(de_tax_id(g.generate("de-tax-id").unwrap().as_bytes()));
+            assert!(de_id_card(g.generate("de-id-card").unwrap().as_bytes()));
         }
     }
 

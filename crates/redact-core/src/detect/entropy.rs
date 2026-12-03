@@ -12,8 +12,10 @@ use crate::validate::shannon_entropy;
 
 pub const ENTROPY_ID: &str = "entropy.high-entropy-string";
 
+/// Base64/hex-like token; `=` only as trailing padding, so `key=value`
+/// is split at the `=`.
 static TOKEN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?-u)[A-Za-z0-9+/=_\-]{20,}").expect("entropy token regex"));
+    LazyLock::new(|| Regex::new(r"(?-u)[A-Za-z0-9+/_\-]{20,}={0,2}").expect("entropy token regex"));
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i-u)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         .expect("uuid regex")

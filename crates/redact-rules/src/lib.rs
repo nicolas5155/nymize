@@ -40,6 +40,18 @@ pub const PACKS: &[Pack] = &[
         default_enabled: true,
         source: include_str!("../packs/pii-common.toml"),
     },
+    Pack {
+        name: "pii-us",
+        description: "US national identifiers: SSN, ITIN (opt-in)",
+        default_enabled: false,
+        source: include_str!("../packs/pii-us.toml"),
+    },
+    Pack {
+        name: "pii-de",
+        description: "German national identifiers: tax ID, ID card number (opt-in)",
+        default_enabled: false,
+        source: include_str!("../packs/pii-de.toml"),
+    },
 ];
 
 /// Looks up a pack by name.

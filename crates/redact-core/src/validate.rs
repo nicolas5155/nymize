@@ -1,4 +1,5 @@
-//! Value validators (Luhn, IBAN mod-97, JWT structure) and Shannon entropy.
+//! Value validators (Luhn, IBAN mod-97, JWT structure, national ID
+//! checksums) and Shannon entropy.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -12,6 +13,10 @@ pub fn validate(v: Validator, value: &[u8]) -> bool {
         Validator::Luhn => luhn(value),
         Validator::Iban => iban(value),
         Validator::Jwt => jwt(value),
+        Validator::Ssn => ssn(value),
+        Validator::Itin => itin(value),
+        Validator::DeTaxId => de_tax_id(value),
+        Validator::DeIdCard => de_id_card(value),
     }
 }
 
@@ -92,6 +97,107 @@ pub fn jwt(value: &[u8]) -> bool {
     matches!(obj(h), Some(m) if m.contains_key("alg")) && obj(p).is_some()
 }
 
+/// The digits of `value` if it has exactly `n` of them and otherwise only
+/// spaces and dashes.
+fn digits(value: &[u8], n: usize) -> Option<Vec<u8>> {
+    let mut d = Vec::with_capacity(n);
+    for &b in value {
+        match b {
+            b'0'..=b'9' => d.push(b - b'0'),
+            b' ' | b'-' => {}
+            _ => return None,
+        }
+    }
+    (d.len() == n).then_some(d)
+}
+
+fn number(d: &[u8]) -> u32 {
+    d.iter().fold(0, |n, &x| n * 10 + u32::from(x))
+}
+
+/// US SSN: 9 digits; area not 000, 666 or 900–999; group not 00; serial
+/// not 0000. Numbers published as examples (078-05-1120, 219-09-9999) fail.
+pub fn ssn(value: &[u8]) -> bool {
+    let Some(d) = digits(value, 9) else {
+        return false;
+    };
+    let (area, group, serial) = (number(&d[..3]), number(&d[3..5]), number(&d[5..]));
+    area != 0
+        && area != 666
+        && area < 900
+        && group != 0
+        && serial != 0
+        && !matches!((area, group, serial), (78, 5, 1120) | (219, 9, 9999))
+}
+
+/// US ITIN: 9 digits starting with 9; digits 4–5 in 50–65, 70–88, 90–92
+/// or 94–99.
+pub fn itin(value: &[u8]) -> bool {
+    let Some(d) = digits(value, 9) else {
+        return false;
+    };
+    let group = number(&d[3..5]);
+    d[0] == 9 && matches!(group, 50..=65 | 70..=88 | 90..=92 | 94..=99)
+}
+
+/// German tax ID (Steuerliche Identifikationsnummer): 11 digits, first not
+/// 0; in the first 10, one digit occurs two or three times (three times not
+/// all in a row) and every other digit at most once; the last digit is the
+/// ISO 7064 MOD 11,10 check digit.
+pub fn de_tax_id(value: &[u8]) -> bool {
+    let Some(d) = digits(value, 11) else {
+        return false;
+    };
+    if d[0] == 0 {
+        return false;
+    }
+    let mut count = [0u8; 10];
+    for &x in &d[..10] {
+        count[usize::from(x)] += 1;
+    }
+    let repeated: Vec<usize> = (0..10).filter(|&i| count[i] > 1).collect();
+    match repeated.as_slice() {
+        [r] if count[*r] == 2 => {}
+        [r] if count[*r] == 3 => {
+            let r = *r as u8;
+            if d[..10].windows(3).any(|w| w.iter().all(|&x| x == r)) {
+                return false;
+            }
+        }
+        _ => return false,
+    }
+    let mut product = 10u32;
+    for &x in &d[..10] {
+        let mut sum = (u32::from(x) + product) % 10;
+        if sum == 0 {
+            sum = 10;
+        }
+        product = (sum * 2) % 11;
+    }
+    let check = (11 - product) % 10;
+    check == u32::from(d[10])
+}
+
+/// German ID card number (since 2010): 9 characters from
+/// `CFGHJKLMNPRTVWXYZ0-9`, then a check digit: weights 7, 3, 1 over the
+/// character values (digits 0–9, letters A=10 … Z=35), sum mod 10.
+pub fn de_id_card(value: &[u8]) -> bool {
+    const LETTERS: &[u8] = b"CFGHJKLMNPRTVWXYZ";
+    if value.len() != 10 || !value[9].is_ascii_digit() {
+        return false;
+    }
+    let mut sum = 0u32;
+    for (i, &b) in value[..9].iter().enumerate() {
+        let v = match b {
+            b'0'..=b'9' => u32::from(b - b'0'),
+            b if LETTERS.contains(&b) => u32::from(b - b'A') + 10,
+            _ => return false,
+        };
+        sum += v * [7, 3, 1][i % 3];
+    }
+    sum % 10 == u32::from(value[9] - b'0')
+}
+
 /// Shannon entropy in bits per byte (0.0 for empty input).
 pub fn shannon_entropy(value: &[u8]) -> f64 {
     if value.is_empty() {
@@ -115,6 +221,43 @@ pub fn shannon_entropy(value: &[u8]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn national_ids() {
+        // Structure only: no real-looking SSNs in the repository.
+        assert!(ssn(b"123-45-6789"));
+        assert!(ssn(b"123 45 6789"));
+        for bad in [
+            "000-45-6789",
+            "666-45-6789",
+            "900-45-6789",
+            "123-00-6789",
+            "123-45-0000",
+            "078-05-1120",
+            "12-345-678",
+            "123-45-678",
+        ] {
+            assert!(!ssn(bad.as_bytes()), "{bad}");
+        }
+        assert!(itin(b"912-70-1234"));
+        assert!(itin(b"900-94-0000"));
+        assert!(!itin(b"912-89-1234"));
+        assert!(!itin(b"912-93-1234"));
+        assert!(!itin(b"812-70-1234"));
+        // Published specimens (Bundeszentralamt für Steuern; ID card
+        // specimens 2010 and 2021).
+        assert!(de_tax_id(b"86095742719"));
+        assert!(de_tax_id(b"86 095 742 719"));
+        assert!(!de_tax_id(b"86095742718")); // check digit
+        assert!(!de_tax_id(b"06095742719")); // leading 0
+        assert!(!de_tax_id(b"12345678903")); // no repeated digit
+        assert!(!de_tax_id(b"11122345678")); // three in a row
+        assert!(de_id_card(b"T220001293"));
+        assert!(de_id_card(b"L01X00T471"));
+        assert!(!de_id_card(b"L01X00T472"));
+        assert!(!de_id_card(b"A01X00T471")); // A is not used
+        assert!(!de_id_card(b"L01X00T47"));
+    }
 
     #[test]
     fn luhn_cases() {

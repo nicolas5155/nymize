@@ -1,0 +1,30 @@
+#:schema ../../../schema/redact-config.v1.json
+# Built-in pack "pii-de": German national identifiers. Not enabled by
+# default; add "pii-de" to `packs`.
+version = 1
+
+[[rules]]
+id = "pii-de.tax-id"
+description = "German tax ID (Steuer-ID, 11 digits; check digit validated)"
+category = "national_id"
+severity = "high"
+confidence = "medium"
+pattern = '''\b[1-9]\d(?: ?\d{3}){3}\b'''
+validator = "de-tax-id"
+placeholder = "DE_TAX_ID"
+[rules.tests]
+match = ["Steuer-ID: {{gen:de-tax-id}}", "IdNr {{gen:de-tax-id}}"]
+no_match = ["12345678903", "06095742719", "order 1234567890"]
+
+[[rules]]
+id = "pii-de.id-card"
+description = "German ID card number (Personalausweis since 2010; check digit validated)"
+category = "national_id"
+severity = "high"
+confidence = "medium"
+pattern = '''\b[CFGHJKLMNPRTVWXYZ][CFGHJKLMNPRTVWXYZ0-9]{8}\d\b'''
+validator = "de-id-card"
+placeholder = "DE_ID_CARD"
+[rules.tests]
+match = ["Ausweisnummer {{gen:de-id-card}}"]
+no_match = ["L01X00T472", "A01X00T471", "THRESHOLD1"]

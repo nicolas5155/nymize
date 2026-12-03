@@ -101,6 +101,16 @@ pub enum Validator {
     Luhn,
     Iban,
     Jwt,
+    /// US Social Security Number: area not 000/666/9xx, group not 00, serial not 0000.
+    Ssn,
+    /// US Individual Taxpayer Identification Number: 9xx, group 50–65/70–88/90–92/94–99.
+    Itin,
+    /// German tax ID (Steuer-ID): digit pattern and ISO 7064 MOD 11,10 check digit.
+    #[serde(rename = "de-tax-id")]
+    DeTaxId,
+    /// German ID card number (Personalausweis since 2010): 7-3-1 check digit.
+    #[serde(rename = "de-id-card")]
+    DeIdCard,
 }
 
 /// How a placeholder is rendered for a replaced value.

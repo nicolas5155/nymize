@@ -30,6 +30,9 @@ redaction **pseudonymization, not anonymization** (GDPR Art. 4(5)): see
   (`DB_PASSWORD=…`, `"api_key": "…"`, `my password is …`); cookies.
 - **Personal data:** email addresses, phone numbers, credit cards (Luhn),
   IBANs (mod-97), IP addresses, user names in home-directory paths.
+- **National IDs** (opt-in packs, checksum-validated): US SSN and ITIN
+  (`pii-us`), German tax ID and ID card number (`pii-de`). Enable them
+  with `packs = ["secrets", "cloud", "gitleaks", "pii-common", "pii-us"]`.
 - **Your own terms:** project names, internal host names, customer names
   (`[terms]` in the config).
 - **Encoded values:** base64, URL-encoded and hex, decoded and scanned

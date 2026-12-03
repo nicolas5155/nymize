@@ -1,0 +1,10 @@
+Employee record (HR export)
+name: Jordan Example
+ssn: ⟦pii-us.ssn:{{gen:ssn}}⟧
+itin_spouse: ⟦pii-us.itin:{{gen:itin}}⟧
+{"employee_id": 4411, "tax_id_us": "⟦pii-us.ssn:{{gen:ssn}}⟧"}
+
+Mitarbeiterdaten
+Steuerliche Identifikationsnummer: ⟦pii-de.tax-id:{{gen:de-tax-id}}⟧
+Personalausweis-Nr.: ⟦pii-de.id-card:{{gen:de-id-card}}⟧
+Bitte prüfen: IdNr ⟦pii-de.tax-id:{{gen:de-tax-id}}⟧ (Lohnabrechnung 2026)

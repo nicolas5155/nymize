@@ -406,13 +406,37 @@
     },
     "Validator": {
       "description": "Value validators for rules.",
-      "enum": [
-        "none",
-        "luhn",
-        "iban",
-        "jwt"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "luhn",
+            "iban",
+            "jwt"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "ssn",
+          "description": "US Social Security Number: area not 000/666/9xx, group not 00, serial not 0000.",
+          "type": "string"
+        },
+        {
+          "const": "itin",
+          "description": "US Individual Taxpayer Identification Number: 9xx, group 50–65/70–88/90–92/94–99.",
+          "type": "string"
+        },
+        {
+          "const": "de-tax-id",
+          "description": "German tax ID (Steuer-ID): digit pattern and ISO 7064 MOD 11,10 check digit.",
+          "type": "string"
+        },
+        {
+          "const": "de-id-card",
+          "description": "German ID card number (Personalausweis since 2010): 7-3-1 check digit.",
+          "type": "string"
+        }
+      ]
     },
     "VaultConfig": {
       "additionalProperties": false,

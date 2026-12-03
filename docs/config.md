@@ -4,7 +4,7 @@
 
 | Layer | File | Notes |
 |---|---|---|
-| Built-in | rule packs compiled into `redact` | `secrets`, `cloud`, `gitleaks`, `pii-common` (all on by default) |
+| Built-in | rule packs compiled into `redact` | `secrets`, `cloud`, `gitleaks`, `pii-common` (on by default); `pii-us`, `pii-de` (opt-in) |
 | User | `~/.config/redact/config.toml` (`$XDG_CONFIG_HOME`, or `REDACT_CONFIG_DIR`) | Ignored with `--no-user-config` |
 | Extra | `--config FILE` | Applied after the user file |
 | Project | `.redact.toml` at the project root | See [trust](#project-files-and-trust) |
@@ -82,7 +82,7 @@ regexes = ['''^10\.0\.0\.1$''']
 |---|---|---|
 | `version` | `1` | Required. |
 | `level` | level | Default inspection level. Default `balanced`. |
-| `packs` | list | Built-in packs to enable. The last file that sets it wins. Default: all. |
+| `packs` | list | Built-in packs to enable. The last file that sets it wins. Default: `secrets`, `cloud`, `gitleaks`, `pii-common`. Opt-in: `pii-us` (SSN, ITIN), `pii-de` (tax ID, ID card number). |
 | `disable` | list | Rule ids to turn off (`redact rules list` shows ids). |
 | `[levels]` | table | `cli`, `agent`: level per client. `[[levels.paths]]`: `glob` + `level`. |
 | `[vault]` | table | `enabled` (default `true`), `ttl` (default `"7d"`; `"12h"`, `"30m"`, `"0"`). |
@@ -122,7 +122,7 @@ What the actions mean:
 `redact scan --fail-on warn` makes warnings fail too.
 
 Default severities: critical for private keys and cloud credentials;
-high for API tokens, credit cards, IBANs and terms; medium for emails,
+high for API tokens, credit cards, IBANs, national IDs and terms; medium for emails,
 phone numbers, public IPs and generic `key=value` secrets; low for
 private IPs, certificates and home-directory paths.
 
@@ -141,7 +141,7 @@ A new rule needs `id`, `category`, `severity` and `pattern`.
 | `secret_group` | Capture group that holds the secret (default 0: the whole match). Only that part is replaced. |
 | `keywords` | Case-insensitive strings; the regex only runs on input that contains one. Strongly recommended for speed. |
 | `min_entropy` | Minimum Shannon entropy (bits per byte) of the secret. |
-| `validator` | `luhn`, `iban`, `jwt` or `none`. A failing value is dropped. |
+| `validator` | `luhn`, `iban`, `jwt`, `ssn`, `itin`, `de-tax-id`, `de-id-card` or `none`. A failing value is dropped. |
 | `placeholder` | Label: `OPENAI_KEY` → `<OPENAI_KEY_1>`. `[A-Z][A-Z0-9_]*`, at most 32 characters. |
 | `formatter` | `plain` (default), `email`, `ipv4`, `ipv6`, `url-cred`: keep part of the shape (`<EMAIL_1>@gmail.com`, `10.0.1.<IP_1>`). |
 | `paths` | Globs where the rule applies; `!glob` excludes. |
