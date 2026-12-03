@@ -15,6 +15,7 @@ mod args;
 mod cfgfile;
 mod cmd_config;
 mod cmd_explain;
+mod cmd_hook;
 mod cmd_redact;
 mod cmd_rules;
 mod cmd_scan;
@@ -44,6 +45,10 @@ fn main() -> ExitCode {
             "options of plain `redact` (FILE, -o, --clipboard, --diff, --stream, --fail-on) go after the subcommand, or are not available for it",
         );
         return ExitCode::from(error::code::USAGE);
+    }
+    if let Some(Command::Hook(c)) = &cli.command {
+        // Hooks answer in the agent's protocol, even on errors.
+        return cmd_hook::run(cli.global, c);
     }
     let result = Base::open(cli.global).and_then(|b| match &cli.command {
         // Commands that only read or change configuration.

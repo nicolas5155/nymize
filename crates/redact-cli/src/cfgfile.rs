@@ -12,7 +12,7 @@ use crate::error::{CliError, Result};
 use crate::session::{Base, note};
 
 /// Start of a config file created by a command.
-const NEW_FILE: &str = "# redact config. Editor completion: `redact config schema > redact.schema.json`\n\
+pub const NEW_FILE: &str = "# redact config. Editor completion: `redact config schema > redact.schema.json`\n\
                         # and add `#:schema ./redact.schema.json` as the first line.\nversion = 1\n";
 
 /// A config file to change.

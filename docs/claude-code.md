@@ -48,3 +48,23 @@ The list covers `.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.p
 **Change from the plan:** the plan listed `Read(**/.env.*)` plus `Read(!**/.env.example)`. Permission rules have no negation and deny always wins over allow, so that pair would also block `.env.example`. The common real env-file names are listed instead; other files still go through the PreToolUse scan and PostToolUse redaction.
 
 Deny rules do not cover shell commands (`cat .env`); the plugin redacts their output, and the Claude Code sandbox is the real boundary.
+
+## Hook handlers (`redact hook claude-code <EVENT>`)
+
+The plugin calls `redact hook claude-code <EVENT>` with the hook payload on stdin. The logic is in `redact-agent` (`claude_code` module); the CLI supplies files, the vault, the clipboard and a small state file. Snapshot tests run every event and action on the captured payloads (`crates/redact-cli/tests/hooks.rs`).
+
+| Event | What redact does |
+|---|---|
+| SessionStart | Tells Claude that `<LABEL_N>` tokens are placeholders to copy verbatim. `systemMessage` warns about untrusted weakening settings in `.redact.toml`, a key file used instead of the keychain, or a broken config. |
+| UserPromptSubmit | Scans the prompt and every `@path` it mentions. **Warn** findings: sent, with a note. **Redact/ask/block** findings: blocked with `suppressOriginalPrompt`. The `reason` lists the findings (masked) and the cleaned prompt; the cleaned prompt is also copied to the clipboard and saved to `$CLAUDE_PLUGIN_DATA/cleaned-prompt.txt` (or `~/.local/share/redact/claude-code/`). To send the original anyway, resubmit it unchanged within 10 minutes with `redact:allow ` in front (`redact:allow-always ` also adds the values' SHA-256 to `[safe] hashes` in the user config). Prompts with critical findings (block) cannot be sent as-is. |
+| UserPromptExpansion | Scans slash-command arguments; blocks with cleaned arguments to retype. |
+| PreToolUse `Read` | Scans the file first (up to 4 MiB, text only). Block findings → `deny` (Claude gets rule ids and lines, no previews; the user gets a masked summary). Ask findings → `ask`. Anything else: no answer, the output is redacted afterwards. |
+| PreToolUse `Bash` | Commands that tend to print secrets (`env`, `printenv`, `history`, `cat .env`, `*.pem`, `id_*`, `credentials`, `kubectl get secret`, `gh auth token`, …) → `ask` at balanced, `deny` at strict, nothing at relaxed. A heuristic; the output is redacted either way. |
+| PostToolUse | Replaces values in every string of `tool_response` and returns it as `updatedToolOutput` with the same shape (objects, MCP content blocks, error strings). Images are skipped. `systemMessage` says what was replaced, and which values were only flagged. |
+| PostToolBatch | Scans each `tool_response` as the model will see it (Read line numbers stripped). Anything at redact level or above → `decision: block` with a `/rewind` instruction. |
+
+**Never `allow`.** PreToolUse never answers `allow`, because that would skip the user's own permission rules.
+
+**Failing closed.** If redact cannot run (bad config, unreadable payload, wrong event), it exits 2 (blocking the prompt, tool call or turn) with the reason on stderr. PostToolUse cannot block, so it replaces the output with a "withheld" notice instead. SessionStart reports the problem in `systemMessage`. If the vault key is unavailable, placeholders still replace values but last only for that call; the user is told.
+
+**Placeholders persist.** All hooks of a project share its vault, so a value gets the same placeholder in prompts and tool output, and `redact unredact` can restore it.

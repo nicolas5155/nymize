@@ -62,8 +62,14 @@ pub fn keychain(global: &Global) -> Box<dyn Keychain> {
 
 impl Base {
     pub fn open(global: Global) -> Result<Base> {
-        let dirs = dirs()?;
         let cwd = std::env::current_dir().map_err(|e| CliError::io_on("current directory", e))?;
+        Base::open_in(global, cwd)
+    }
+
+    /// Like [`Base::open`], for work on behalf of another directory (a
+    /// hook's session directory).
+    pub fn open_in(global: Global, cwd: PathBuf) -> Result<Base> {
+        let dirs = dirs()?;
         let loaded = load(
             &dirs,
             &LoadOptions {
@@ -126,9 +132,18 @@ pub fn display_path(cwd: &Path, path: &Path) -> String {
 
 impl Session {
     pub fn from_base(base: Base) -> Result<Session> {
+        let key = base.vault_key();
+        Session::with_key(base, key)
+    }
+
+    /// [`Session::from_base`] with the vault key already looked up.
+    pub fn with_key(
+        base: Base,
+        key: Result<(Key, KeySource), redact_platform::keys::KeyError>,
+    ) -> Result<Session> {
         let (enabled, ttl) = base.loaded.vault_settings();
         let use_vault = enabled && !base.global.no_vault;
-        let key = match base.vault_key() {
+        let key = match key {
             Ok((key, _)) => Some(key),
             // Without a vault the key only keys finding hashes, so a
             // throwaway key is fine.

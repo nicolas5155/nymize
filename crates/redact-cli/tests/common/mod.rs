@@ -38,7 +38,12 @@ impl Env {
             .env_remove("CLAUDE_CONFIG_DIR")
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("XDG_DATA_HOME")
-            .env_remove("DBUS_SESSION_BUS_ADDRESS");
+            .env_remove("DBUS_SESSION_BUS_ADDRESS")
+            // Never touch the real clipboard or Claude Code plugin data.
+            .env("REDACT_NO_CLIPBOARD", "1")
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("CLAUDE_PLUGIN_DATA");
         cmd
     }
 

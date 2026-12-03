@@ -164,6 +164,23 @@ pub enum Command {
     /// Configure an AI tool to work with redact.
     #[command(subcommand)]
     Setup(SetupCommand),
+    /// Hook entry points for AI tools, called by their plugins.
+    #[command(subcommand, hide = true)]
+    Hook(HookCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookCommand {
+    /// Claude Code: reads the hook's JSON on stdin and prints the response.
+    ClaudeCode(HookClaudeArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct HookClaudeArgs {
+    /// SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse,
+    /// PostToolUse or PostToolBatch.
+    #[arg(value_parser = |s: &str| s.parse::<redact_agent::claude_code::Event>())]
+    pub event: redact_agent::claude_code::Event,
 }
 
 /// Where a command writes config.

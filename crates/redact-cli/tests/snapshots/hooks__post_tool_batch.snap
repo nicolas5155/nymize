@@ -1,0 +1,14 @@
+---
+source: crates/redact-cli/tests/hooks.rs
+expression: s
+---
+### raw values (rewrite failed)
+exit: 0
+{
+  "decision": "block",
+  "reason": "redact stopped this turn: tool output still contains 3 sensitive values that should have been replaced:\n  - Read: kv.secret-assignment FA…7d (medium)\n  - Bash: kv.secret-assignment FA…7d (medium)\n  - Grep: kv.secret-assignment FA…7d (medium)\nClaude has not seen it yet, but it is in this session's transcript and would be sent with your next message. Use /rewind to go back to before these tool calls (or /clear), then continue. If this happens again, update redact and Claude Code and report it."
+}
+
+### rewritten output passes
+exit: 0
+(no output)

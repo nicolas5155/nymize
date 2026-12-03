@@ -1,0 +1,100 @@
+---
+source: crates/redact-cli/tests/hooks.rs
+expression: s
+---
+### Read
+exit: 0
+{
+  "systemMessage": "redact: replaced 1 value in Read output (PASSWORD).\nredact: kept 2 values in Read output that may be sensitive (IP, EMAIL; flagged only at this level).",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "type": "text",
+      "file": {
+        "filePath": "[TMP]/proj/app.env",
+        "content": "DB_HOST=10.0.1.23\nDB_PASSWORD=<PASSWORD_1>\nCONTACT=jane.doe@example.org\n",
+        "numLines": 4,
+        "startLine": 1,
+        "totalLines": 4
+      }
+    }
+  }
+}
+
+### Bash
+exit: 0
+{
+  "systemMessage": "redact: replaced 1 value in Bash output (PASSWORD).\nredact: kept 2 values in Bash output that may be sensitive (IP, EMAIL; flagged only at this level).",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "stdout": "DB_HOST=10.0.1.23\nDB_PASSWORD=<PASSWORD_1>\nCONTACT=jane.doe@example.org",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false,
+      "noOutputExpected": false
+    }
+  }
+}
+
+### Grep
+exit: 0
+{
+  "systemMessage": "redact: replaced 1 value in Grep output (PASSWORD).\nredact: kept 1 value in Grep output that may be sensitive (IP; flagged only at this level).",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "mode": "content",
+      "numFiles": 0,
+      "filenames": [],
+      "content": "app.env:1:DB_HOST=10.0.1.23\napp.env:2:DB_PASSWORD=<PASSWORD_1>",
+      "numLines": 2,
+      "totalLines": 2
+    }
+  }
+}
+
+### nothing found
+exit: 0
+(no output)
+
+### MCP content blocks
+exit: 0
+{
+  "systemMessage": "redact: replaced 1 value in mcp__db__query output (PASSWORD).",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": [
+      {
+        "type": "text",
+        "text": "DB_PASSWORD=<PASSWORD_1>"
+      }
+    ]
+  }
+}
+
+### failed call (error string)
+exit: 0
+{
+  "systemMessage": "redact: replaced 1 value in Bash output (PASSWORD).",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": "Error: login failed for DB_PASSWORD=<PASSWORD_1>"
+  }
+}
+
+### config error: output withheld
+exit: 0
+{
+  "systemMessage": "redact: .redact.toml:3:6: rule \"x\": missing `category`\nTool output was withheld from Claude.",
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "stdout": "[output withheld: redact: .redact.toml:3:6: rule \"x\": missing `category`]",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false,
+      "noOutputExpected": false
+    }
+  }
+}
