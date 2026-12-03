@@ -6,6 +6,7 @@
 //! prose (`my password is hunter2`, `the API key was "…"`).
 //! Values that are placeholders, references or code expressions are skipped.
 
+use aho_corasick::{AhoCorasick, AhoCorasickBuilder, AhoCorasickKind, MatchKind};
 use regex::bytes::{Regex, RegexBuilder};
 
 use super::Candidate;
@@ -92,6 +93,22 @@ const PLACEHOLDER_VALUES: &[&str] = &[
     "secretstring",
 ];
 
+/// Fragments of which every name in [`KEY_NAMES`] contains at least one,
+/// plus `cookie`. Keep in sync with `KEY_NAMES` (a test checks it).
+const PRECHECK: &[&str] = &[
+    "pass",
+    "pwd",
+    "secret",
+    "token",
+    "api",
+    "access",
+    "auth",
+    "private",
+    "credential",
+    "session",
+    "cookie",
+];
+
 pub const KV_ID: &str = "kv.secret-assignment";
 pub const CUSTOM_KEY_ID: &str = "kv.custom-key";
 pub const COOKIE_ID: &str = "kv.cookie";
@@ -103,6 +120,9 @@ const PROSE_GAP_WORDS: usize = 4;
 /// Compiled key/value detector.
 #[derive(Debug, Clone)]
 pub struct KvDetector {
+    /// Pre-check: every match contains one of these (key-name fragments,
+    /// `cookie`, custom keys), so only lines with a hit are scanned.
+    keywords: AhoCorasick,
     assign: Regex,
     custom: Option<Regex>,
     cookie: Regex,
@@ -114,7 +134,7 @@ pub struct KvDetector {
 fn prose_regex() -> Regex {
     let names = KEY_NAMES.replace(r"[_.\-]?", r"[_.\- ]?");
     let pattern = format!(
-        r#"(?i-u)\b(?P<key>[a-z0-9_\-]{{0,30}}?(?:{names})[a-z0-9_\-]{{0,20}})(?P<gap>(?:[ \t]+[a-z0-9_.\-]{{1,30}}){{0,{PROSE_GAP_WORDS}}}?)[ \t]+(?:(?:is[ \t]+)?set[ \t]+to|is|was|equals)[ \t]+(?:"(?P<dq>[^"\n]+)"|'(?P<sq>[^'\n]+)'|`(?P<bq>[^`\n]+)`|(?P<bare>[^\s"'`<>]+))"#
+        r#"(?i-u)\b(?P<key>[a-z0-9_\-]*?(?:{names})[a-z0-9_\-]*)(?P<gap>(?:[ \t]+[a-z0-9_.\-]+){{0,{PROSE_GAP_WORDS}}}?)[ \t]+(?:(?:is[ \t]+)?set[ \t]+to|is|was|equals)[ \t]+(?:"(?P<dq>[^"\n]+)"|'(?P<sq>[^'\n]+)'|`(?P<bq>[^`\n]+)`|(?P<bare>[^\s"'`<>]+))"#
     );
     RegexBuilder::new(&pattern)
         .build()
@@ -126,7 +146,7 @@ fn assignment_regex(names: &str) -> Regex {
     // key: identifier containing a key name; then optional closing quote
     // (possibly JSON-escaped), separator, value in one of four forms.
     let pattern = format!(
-        r#"(?i-u)(?P<pre>[?&])?\b(?P<key>[a-z0-9_.\-]{{0,40}}?(?:{names})[a-z0-9_.\-]{{0,20}})(?:\\?["'])?[ \t]*(?:=>|:=|=|:)[ \t]*(?:\\"(?P<edq>[^"\\\n]*)\\"|"(?P<dq>(?:[^"\\\n]|\\.)*)"|'(?P<sq>[^'\n]*)'|(?P<bare>[^\s"'`,;&|<>(){{}}\[\]]+))"#
+        r#"(?i-u)(?P<pre>[?&])?\b(?P<key>[a-z0-9_.\-]*?(?:{names})[a-z0-9_.\-]*)(?:\\?["'])?[ \t]*(?:=>|:=|=|:)[ \t]*(?:\\"(?P<edq>[^"\\\n]*)\\"|"(?P<dq>(?:[^"\\\n]|\\.)*)"|'(?P<sq>[^'\n]*)'|(?P<bare>[^\s"'`,;&|<>(){{}}\[\]]+))"#
     );
     RegexBuilder::new(&pattern)
         .build()
@@ -148,7 +168,20 @@ impl KvDetector {
                 .build()
                 .expect("escaped custom keys compile")
         });
+        let mut words: Vec<String> = PRECHECK.iter().map(|w| (*w).to_string()).collect();
+        words.extend(
+            extra_keys
+                .iter()
+                .filter(|k| !k.is_empty())
+                .map(|k| k.to_ascii_lowercase()),
+        );
         KvDetector {
+            keywords: AhoCorasickBuilder::new()
+                .ascii_case_insensitive(true)
+                .match_kind(MatchKind::LeftmostFirst)
+                .kind(Some(AhoCorasickKind::DFA))
+                .build(&words)
+                .expect("key-name pre-check builds from plain strings"),
             assign: assignment_regex(KEY_NAMES),
             custom,
             cookie: RegexBuilder::new(
@@ -162,12 +195,44 @@ impl KvDetector {
     }
 
     pub fn detect(&self, input: &[u8], out: &mut Vec<Candidate>) {
-        self.detect_with(&self.assign, KV_ID, true, input, out);
-        if let Some(re) = &self.custom {
-            self.detect_with(re, CUSTOM_KEY_ID, false, input, out);
+        // All four patterns match within one line, so a match lies on a line
+        // with a pre-check hit. Scan those lines (merged into runs) only.
+        let mut runs: Vec<std::ops::Range<usize>> = Vec::new();
+        let mut pos = 0;
+        while let Some(m) = self.keywords.find(&input[pos..]) {
+            let (s, e) = (pos + m.start(), pos + m.end());
+            let a = memchr::memrchr(b'\n', &input[..s]).map_or(0, |i| i + 1);
+            let b = memchr::memchr(b'\n', &input[e..]).map_or(input.len(), |i| e + i);
+            match runs.last_mut() {
+                Some(r) if a <= r.end + 1 => r.end = b,
+                _ => runs.push(a..b),
+            }
+            pos = b;
+            if pos >= input.len() {
+                break;
+            }
         }
-        self.detect_cookies(input, out);
-        self.detect_prose(input, out);
+        // One pattern at a time over all runs: the same order as one pass
+        // per pattern over the whole input.
+        let each = |out: &mut Vec<Candidate>, f: &dyn Fn(&[u8], &mut Vec<Candidate>)| {
+            for r in &runs {
+                let first = out.len();
+                f(&input[r.clone()], out);
+                for c in &mut out[first..] {
+                    c.span = c.span.start + r.start..c.span.end + r.start;
+                }
+            }
+        };
+        each(out, &|h, o| {
+            self.detect_with(&self.assign, KV_ID, true, h, o)
+        });
+        if let Some(re) = &self.custom {
+            each(out, &|h, o| {
+                self.detect_with(re, CUSTOM_KEY_ID, false, h, o)
+            });
+        }
+        each(out, &|h, o| self.detect_cookies(h, o));
+        each(out, &|h, o| self.detect_prose(h, o));
     }
 
     fn detect_prose(&self, input: &[u8], out: &mut Vec<Candidate>) {
@@ -427,6 +492,31 @@ mod tests {
         out.into_iter()
             .map(|c| (c.label, s[c.span].to_string()))
             .collect()
+    }
+
+    #[test]
+    fn precheck_covers_every_key_name() {
+        // Each alternative of KEY_NAMES, with optional separators dropped.
+        for name in KEY_NAMES.split('|') {
+            let plain = name.replace(r"[_.\-]?", "").replace("s?", "");
+            assert!(
+                PRECHECK.iter().any(|w| plain.contains(w)),
+                "{name} has no PRECHECK fragment"
+            );
+        }
+    }
+
+    #[test]
+    fn precheck_keeps_matches_on_unrelated_lines_apart() {
+        let s = "a=1\nnothing here\npassword=kT9zQwPaL3mX\nb=2\nAPI_KEY=Zx81kd02jfQ0\n";
+        let got = run(s);
+        assert_eq!(
+            got,
+            [
+                ("PASSWORD".to_string(), "kT9zQwPaL3mX".to_string()),
+                ("API_KEY".to_string(), "Zx81kd02jfQ0".to_string()),
+            ]
+        );
     }
 
     fn run(s: &str) -> Vec<(String, String)> {

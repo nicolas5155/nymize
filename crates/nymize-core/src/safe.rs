@@ -5,7 +5,8 @@
 //! "remember my choice" entry works on every machine. Only values the user
 //! chose to send anyway are ever hashed into a config file.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use aho_corasick::AhoCorasick;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
@@ -22,10 +23,32 @@ pub fn safe_hash(value: &[u8]) -> String {
     format!("sha256:{hex}")
 }
 
+/// A safe-list regex. Built-in ones (gitleaks allowlists, a few hundred)
+/// compile on first use to keep start-up fast; the test suite compiles them
+/// all. Others are compiled when the config loads, so errors show there.
+#[derive(Debug, Clone)]
+struct SafeRegex {
+    pattern: String,
+    cell: OnceLock<Regex>,
+}
+
+impl SafeRegex {
+    fn build(pattern: &str) -> Result<Regex, regex::Error> {
+        RegexBuilder::new(pattern).size_limit(4 << 20).build()
+    }
+
+    fn get(&self) -> &Regex {
+        self.cell.get_or_init(|| {
+            Self::build(&self.pattern)
+                .unwrap_or_else(|e| panic!("built-in safe-list regex failed to compile: {e}"))
+        })
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct Entry {
     hashes: HashSet<String>,
-    regexes: Vec<Regex>,
+    regexes: Vec<SafeRegex>,
     stopwords: Option<AhoCorasick>,
     paths: Option<GlobSet>,
 }
@@ -37,7 +60,7 @@ impl Entry {
                 .hashes
                 .contains(hash.get_or_insert_with(|| safe_hash(value)).as_str()))
             || self.stopwords.as_ref().is_some_and(|s| s.is_match(value))
-            || self.regexes.iter().any(|r| r.is_match(value))
+            || self.regexes.iter().any(|r| r.get().is_match(value))
             || matches!((&self.paths, path), (Some(g), Some(p)) if g.is_match(p))
     }
 
@@ -49,27 +72,14 @@ impl Entry {
     }
 }
 
-/// Rule selector: exact id or a prefix ending in `*` (e.g. `gitleaks.*`).
-#[derive(Debug, Clone)]
-enum RuleSel {
-    Exact(String),
-    Prefix(String),
-}
-
-impl RuleSel {
-    fn matches(&self, id: &str) -> bool {
-        match self {
-            RuleSel::Exact(e) => e == id,
-            RuleSel::Prefix(p) => id.starts_with(p.as_str()),
-        }
-    }
-}
-
 /// Compiled safe list from all config layers.
 #[derive(Debug, Clone, Default)]
 pub struct SafeList {
     global: Entry,
-    per_rule: Vec<(RuleSel, Entry)>,
+    /// Entries for one rule id (most of them: per-rule allowlists).
+    exact: HashMap<String, Vec<Entry>>,
+    /// Entries for a prefix (`gitleaks.*`; the empty prefix is every rule).
+    prefix: Vec<(String, Entry)>,
 }
 
 /// Why a candidate was suppressed (for `nymize explain`).
@@ -96,13 +106,18 @@ fn compile_entry(
         hashes: hashes.iter().map(|h| h.to_ascii_lowercase()).collect(),
         ..Default::default()
     };
+    let builtin = matches!(origin, Origin::Builtin(_));
     for r in regexes {
-        e.regexes.push(
-            RegexBuilder::new(r)
-                .size_limit(4 << 20)
-                .build()
-                .map_err(|x| err(format!("invalid safe-list regex {r:?}:\n{x}")))?,
-        );
+        let cell = OnceLock::new();
+        if !builtin {
+            let re = SafeRegex::build(r)
+                .map_err(|x| err(format!("invalid safe-list regex {r:?}:\n{x}")))?;
+            let _ = cell.set(re);
+        }
+        e.regexes.push(SafeRegex {
+            pattern: r.clone(),
+            cell,
+        });
     }
     if !paths.is_empty() {
         let mut b = GlobSetBuilder::new();
@@ -127,8 +142,8 @@ impl SafeList {
         self.global.regexes.extend(g.regexes);
         if let Some(p) = g.paths {
             // GlobSets cannot be merged; keep a per-file entry instead.
-            self.per_rule.push((
-                RuleSel::Prefix(String::new()),
+            self.prefix.push((
+                String::new(),
                 Entry {
                     paths: Some(p),
                     ..Default::default()
@@ -165,11 +180,10 @@ impl SafeList {
             if e.is_empty() {
                 continue;
             }
-            let sel = match rule.strip_suffix('*') {
-                Some(p) => RuleSel::Prefix(p.to_owned()),
-                None => RuleSel::Exact(rule.clone()),
-            };
-            self.per_rule.push((sel, e));
+            match rule.strip_suffix('*') {
+                Some(p) => self.prefix.push((p.to_owned(), e)),
+                None => self.exact.entry(rule.clone()).or_default().push(e),
+            }
         }
         Ok(())
     }
@@ -181,10 +195,29 @@ impl SafeList {
         if self.global.matches(value, &mut hash, path) {
             return Some(SafeReason::Global);
         }
-        self.per_rule
+        let exact = self.exact.get(rule_id).into_iter().flatten();
+        let prefix = self
+            .prefix
             .iter()
-            .any(|(sel, e)| sel.matches(rule_id) && e.matches(value, &mut hash, path))
+            .filter(|(p, _)| rule_id.starts_with(p.as_str()))
+            .map(|(_, e)| e);
+        exact
+            .chain(prefix)
+            .any(|e| e.matches(value, &mut hash, path))
             .then_some(SafeReason::Rule)
+    }
+
+    /// Compiles every lazily compiled (built-in) regex; for the test suite.
+    pub fn check_builtin(&self) -> Result<(), String> {
+        let entries = std::iter::once(&self.global)
+            .chain(self.exact.values().flatten())
+            .chain(self.prefix.iter().map(|(_, e)| e));
+        for e in entries {
+            for r in &e.regexes {
+                SafeRegex::build(&r.pattern).map_err(|x| format!("{:?}: {x}", r.pattern))?;
+            }
+        }
+        Ok(())
     }
 }
 

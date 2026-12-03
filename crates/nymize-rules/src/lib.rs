@@ -98,17 +98,20 @@ mod tests {
         for p in PACKS {
             let f = ParsedFile::parse(Origin::Builtin(p.name.into()), p.source)
                 .unwrap_or_else(|e| panic!("{e}"));
-            let rules = compile_rules(&[f]).unwrap_or_else(|e| panic!("{e}"));
+            let rules = compile_rules(std::slice::from_ref(&f)).unwrap_or_else(|e| panic!("{e}"));
             // Built-in rules compile lazily; force every pattern here so a bad
             // pattern can never surface at run time.
             for r in &rules {
-                let re = std::panic::catch_unwind(|| r.regex.get().captures_len());
-                assert!(
-                    re.is_ok(),
-                    "pack {}: rule {} does not compile",
-                    p.name,
-                    r.id
-                );
+                if let Err(e) = r.check_builtin() {
+                    panic!("pack {}: rule {}: {e}", p.name, r.id);
+                }
+            }
+            // Safe-list regexes (gitleaks allowlists) are lazy too.
+            let safe = nymize_core::EngineOptions::from_files(std::slice::from_ref(&f))
+                .unwrap_or_else(|e| panic!("{e}"))
+                .safe;
+            if let Err(e) = safe.check_builtin() {
+                panic!("pack {}: safe-list regex {e}", p.name);
             }
         }
     }

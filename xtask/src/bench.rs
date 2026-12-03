@@ -1,6 +1,7 @@
-//! `cargo xtask bench-stream [--mb N] [--layers | --rss [--max-rss-mib M]]`:
+//! `cargo xtask bench-stream [--mb N] [--layers | --rss [--max-rss-mib M] | --startup]`:
 //! streaming throughput on generated logs (typical and secret-dense), time
-//! per layer, or peak memory (failing above M MiB). Run with `--release`.
+//! per layer, peak memory (failing above M MiB), or engine start-up time.
+//! Run with `--release`.
 
 use std::process::ExitCode;
 use std::time::Instant;
@@ -39,7 +40,40 @@ fn generate(mb: usize, secret_every: usize, seed: u64) -> Vec<u8> {
     out
 }
 
+/// `--startup`: time to build the engine from the built-in packs, by phase
+/// (what every hook call pays before scanning), three runs.
+fn startup() {
+    use nymize_core::rule::compile_rules;
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+    for _ in 0..3 {
+        let t = Instant::now();
+        let files = nymize_rules::load(None).expect("packs load");
+        let parsed = t.elapsed();
+        let rules = compile_rules(&files).expect("packs compile");
+        let compiled = t.elapsed();
+        let opts = nymize_core::EngineOptions::from_files(&files).expect("options");
+        let options = t.elapsed();
+        let engine = nymize_core::Engine::with_options(rules, [0; 32], opts);
+        let built = t.elapsed();
+        engine.scan(b"2026-12-02 INFO first scan", &ScanContext::default());
+        let scanned = t.elapsed();
+        println!(
+            "parse {:.1} ms, compile {:.1} ms, options {:.1} ms, engine {:.1} ms, first scan {:.1} ms; total {:.1} ms",
+            ms(parsed),
+            ms(compiled - parsed),
+            ms(options - compiled),
+            ms(built - options),
+            ms(scanned - built),
+            ms(scanned)
+        );
+    }
+}
+
 pub fn run(args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a == "--startup") {
+        startup();
+        return ExitCode::SUCCESS;
+    }
     let mb: usize = args
         .windows(2)
         .find(|w| w[0] == "--mb")
@@ -235,7 +269,7 @@ pub fn layers(mb: usize, every: usize) {
             "    {:<44} {s:.3}s ({hits}/{} chunks){} kw={:?}",
             r.id.as_str(),
             chunks.len(),
-            if r.max_lines.is_some() {
+            if r.max_lines().is_some() {
                 ""
             } else {
                 " UNBOUNDED"
@@ -246,7 +280,7 @@ pub fn layers(mb: usize, every: usize) {
     let multi = engine
         .rules()
         .iter()
-        .filter(|r| r.max_lines.is_none())
+        .filter(|r| r.max_lines().is_none())
         .count();
     println!(
         "    {multi} of {} rules scan whole chunks (unbounded newlines)",

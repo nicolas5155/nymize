@@ -133,6 +133,11 @@ impl Redacted {
     }
 }
 
+/// Keywords up to this length do not gate a rule: they occur on most lines
+/// ("." for IPv4, ":" for IPv6) and only flood the keyword search, so the
+/// rule runs on the whole input instead.
+const WEAK_KEYWORD_LEN: usize = 1;
+
 /// Compiled engine. Cheap to share; scanning takes `&self`.
 #[derive(Debug, Clone)]
 pub struct Engine {
@@ -142,8 +147,12 @@ pub struct Engine {
     keywords: Option<AhoCorasick>,
     /// For each keyword pattern id, the rules that own it.
     keyword_rules: Vec<Vec<usize>>,
-    /// Rules without keywords: always run.
+    /// Rules without keywords whose matches may span many lines: run on
+    /// the whole input.
     always: Vec<usize>,
+    /// Rules without keywords whose matches span few lines: run only on the
+    /// lines where their combined regex matches.
+    line_filter: Option<LineFilter>,
     hash_key: [u8; 32],
     kv: KvDetector,
     terms: Option<TermDetector>,
@@ -168,9 +177,20 @@ impl Engine {
         let mut patterns: Vec<String> = Vec::new();
         let mut keyword_rules: Vec<Vec<usize>> = Vec::new();
         let mut always = Vec::new();
+        let mut filtered = Vec::new();
         for (i, r) in rules.iter().enumerate() {
-            if r.keywords.is_empty() {
+            // Keywords this short ("." for IPv4, ":" for IPv6) occur on most
+            // lines: they filter nothing and flood the keyword search.
+            if r.keywords.iter().any(|k| k.len() <= WEAK_KEYWORD_LEN) {
                 always.push(i);
+                continue;
+            }
+            if r.keywords.is_empty() {
+                if r.max_lines().is_some() {
+                    filtered.push(i);
+                } else {
+                    always.push(i);
+                }
             }
             for k in &r.keywords {
                 match patterns.iter().position(|p| p == k) {
@@ -186,6 +206,7 @@ impl Engine {
             AhoCorasickBuilder::new()
                 .ascii_case_insensitive(true)
                 .match_kind(MatchKind::Standard)
+                .kind(Some(aho_corasick::AhoCorasickKind::DFA))
                 .build(&patterns)
                 .expect("keyword automaton builds from plain strings")
         });
@@ -194,12 +215,22 @@ impl Engine {
             .enumerate()
             .map(|(i, r)| (r.id.clone(), i))
             .collect();
+        let line_filter = match filtered.len() {
+            0 => None,
+            // One rule: its own regex is as fast as the filter.
+            1 => {
+                always.extend(filtered);
+                None
+            }
+            _ => Some(LineFilter::new(&rules, filtered)),
+        };
         Engine {
             rules,
             rule_index,
             keywords,
             keyword_rules,
             always,
+            line_filter,
             hash_key,
             kv: KvDetector::new(&opts.extra_keys),
             terms: TermDetector::new(
@@ -235,21 +266,46 @@ impl Engine {
         for &i in &self.always {
             scope[i] = Some(Scope::Whole);
         }
+        if let Some(lf) = &self.line_filter {
+            match lf.lines(input) {
+                Some(windows) => {
+                    if !windows.is_empty() {
+                        for &i in &lf.rules {
+                            scope[i] = Some(Scope::Lines(windows.clone()));
+                        }
+                    }
+                }
+                None => {
+                    for &i in &lf.rules {
+                        scope[i] = Some(Scope::Whole);
+                    }
+                }
+            }
+        }
         if let Some(ac) = &self.keywords {
+            // The line of the current hit, and per rule the line of its last
+            // hit: further hits on the same line add nothing. Short keywords
+            // (".", ":", "ey") hit many times per line.
+            let mut line = 0..0;
+            let mut last_line = vec![usize::MAX; self.rules.len()];
             // Overlapping search so that every keyword is seen, even when one
             // keyword is a prefix of another ("sk-" vs "sk-ant-").
             for m in ac.find_overlapping_iter(input) {
+                if !(line.start <= m.start() && m.end() <= line.end) {
+                    line = line_window(input, m.start(), m.end(), 0);
+                }
                 for &i in &self.keyword_rules[m.pattern().as_usize()] {
-                    let Some(n) = self.rules[i].max_lines else {
+                    let Some(n) = self.rules[i].max_lines() else {
                         scope[i] = Some(Scope::Whole);
                         continue;
                     };
-                    if matches!(scope[i], Some(Scope::Whole)) {
+                    if matches!(scope[i], Some(Scope::Whole)) || last_line[i] == line.start {
                         continue;
                     }
+                    last_line[i] = line.start;
                     // A match touching the keyword's line spans at most n
                     // more lines; one extra line of context either way.
-                    let window = line_window(input, m.start(), m.end(), n + 1);
+                    let window = widen(input, line.clone(), n + 1);
                     match scope[i].get_or_insert_with(|| Scope::Lines(Vec::new())) {
                         Scope::Whole => {}
                         Scope::Lines(v) => match v.last_mut() {
@@ -784,10 +840,117 @@ fn suppressed(
     }
 }
 
+/// Pre-filter for keyword-less rules: one regex that is the union of their
+/// patterns. Any match of one of the rules is a match of the union, so each
+/// rule match lies on a line where the union matches (leftmost search never
+/// skips past the start of a match on a later line); only those lines,
+/// widened like keyword hits, are scanned with the rules' own regexes.
+#[derive(Debug, Clone)]
+struct LineFilter {
+    rules: Vec<usize>,
+    pattern: String,
+    /// Most newlines in a match of any of the rules.
+    max_lines: usize,
+    /// `None` inside if the union does not compile (then the rules scan the
+    /// whole input, as without the filter).
+    regex: std::sync::OnceLock<Option<regex::bytes::Regex>>,
+}
+
+impl LineFilter {
+    fn new(all: &[Rule], rules: Vec<usize>) -> LineFilter {
+        let pattern = rules
+            .iter()
+            .map(|&i| format!("(?:{})", strip_group_names(all[i].regex.pattern())))
+            .collect::<Vec<_>>()
+            .join("|");
+        let max_lines = rules
+            .iter()
+            .filter_map(|&i| all[i].max_lines())
+            .max()
+            .unwrap_or(0);
+        LineFilter {
+            rules,
+            pattern,
+            max_lines,
+            regex: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// Disjoint, sorted windows to scan, or `None` to scan everything.
+    fn lines(&self, input: &[u8]) -> Option<Vec<Range<usize>>> {
+        let re = self
+            .regex
+            .get_or_init(|| {
+                regex::bytes::RegexBuilder::new(&self.pattern)
+                    .size_limit(64 << 20)
+                    .build()
+                    .ok()
+            })
+            .as_ref()?;
+        // Only the lines matter, not the matches: find where the first
+        // match ends (forward scan only), take its window, and continue
+        // after the window. A match starting inside the window ends at most
+        // `max_lines` lines later, which the window covers.
+        let mut out: Vec<Range<usize>> = Vec::new();
+        let mut pos = 0;
+        while pos < input.len() {
+            let Some(end) = re.shortest_match_at(input, pos) else {
+                break;
+            };
+            let at = end.saturating_sub(1).max(pos);
+            let w = line_window(input, at, at, self.max_lines + 1);
+            pos = w.end.max(end) + 1;
+            match out.last_mut() {
+                Some(l) if w.start <= l.end => l.end = l.end.max(w.end),
+                _ => out.push(w),
+            }
+        }
+        Some(out)
+    }
+}
+
+/// `pattern` with named groups made unnamed (`(?P<x>` → `(`), so several
+/// patterns that reuse a name can be joined into one regex.
+fn strip_group_names(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
+    let b = pattern.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' {
+            let end = (i + 2).min(b.len());
+            out.push_str(&pattern[i..end]);
+            i = end;
+            continue;
+        }
+        let rest = &pattern[i..];
+        let named = rest
+            .strip_prefix("(?P<")
+            .or_else(|| rest.strip_prefix("(?<"));
+        if let Some(after) = named
+            && let Some(close) = after.find('>')
+        {
+            out.push('(');
+            i = pattern.len() - after.len() + close + 1;
+            continue;
+        }
+        let c = rest.chars().next().expect("i is on a char boundary");
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
 /// The lines holding `start..end`, widened by `extra` lines on each side.
 fn line_window(input: &[u8], start: usize, end: usize, extra: usize) -> Range<usize> {
-    let mut a = memchr::memrchr(b'\n', &input[..start]).map_or(0, |i| i + 1);
-    let mut b = memchr::memchr(b'\n', &input[end..]).map_or(input.len(), |i| end + i);
+    let a = memchr::memrchr(b'\n', &input[..start]).map_or(0, |i| i + 1);
+    let b = memchr::memchr(b'\n', &input[end..]).map_or(input.len(), |i| end + i);
+    widen(input, a..b, extra)
+}
+
+/// `lines` (whole lines, without the final newline) widened by `extra`
+/// lines on each side.
+fn widen(input: &[u8], lines: Range<usize>, extra: usize) -> Range<usize> {
+    let (mut a, mut b) = (lines.start, lines.end);
     for _ in 0..extra {
         if a > 0 {
             a = memchr::memrchr(b'\n', &input[..a - 1]).map_or(0, |i| i + 1);

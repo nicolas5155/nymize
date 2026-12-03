@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::config::{ConfigFile, Formatter, RuleDef, RuleTests, Validator, check_label};
-use crate::error::{ConfigError, Origin, line_col};
+use crate::error::{ConfigError, Origin};
 use crate::mask::{MaskedPreview, mask};
 use crate::testgen::{Gen, expand};
 use crate::types::{Category, Confidence, RuleId, RuleSource, Severity};
@@ -25,17 +25,36 @@ pub struct ParsedFile {
     pub origin: Origin,
     pub src: String,
     pub config: ConfigFile,
+    /// Byte offset of each line start, for [`ParsedFile::line_col`].
+    line_starts: Vec<usize>,
 }
 
 impl ParsedFile {
     pub fn parse(origin: Origin, src: impl Into<String>) -> Result<Self, ConfigError> {
         let src = src.into();
         let config = ConfigFile::parse(&src, &origin)?;
+        let line_starts = std::iter::once(0)
+            .chain(memchr::memchr_iter(b'\n', src.as_bytes()).map(|i| i + 1))
+            .collect();
         Ok(ParsedFile {
             origin,
             src,
             config,
+            line_starts,
         })
+    }
+
+    /// 1-based line and column (in characters) of byte offset `off`; the
+    /// same as [`crate::error::line_col`], without rescanning the file.
+    pub fn line_col(&self, off: usize) -> (usize, usize) {
+        let off = off.min(self.src.len());
+        let line = self.line_starts.partition_point(|&s| s <= off);
+        let start = self.line_starts[line - 1];
+        let mut end = off;
+        while !self.src.is_char_boundary(end) {
+            end -= 1;
+        }
+        (line, self.src[start..end].chars().count() + 1)
     }
 }
 
@@ -70,6 +89,9 @@ struct MergedRule {
     confidence: Option<Confidence>,
     pattern: Option<String>,
     secret_group: Option<usize>,
+    /// Whether `pattern` and `secret_group` come only from built-in packs
+    /// (checked by the test suite, so they may be checked lazily).
+    shape_builtin: bool,
     keywords: Option<Vec<String>>,
     min_entropy: Option<f64>,
     validator: Option<Validator>,
@@ -93,6 +115,7 @@ impl MergedRule {
             confidence: None,
             pattern: None,
             secret_group: None,
+            shape_builtin: true,
             keywords: None,
             min_entropy: None,
             validator: None,
@@ -108,6 +131,11 @@ impl MergedRule {
 
     /// Field-level override: every field given in `def` replaces ours.
     fn apply(&mut self, def: &RuleDef, file: &ParsedFile) {
+        if (def.pattern.is_some() || def.secret_group.is_some())
+            && !matches!(file.origin.rule_source(), RuleSource::Builtin { .. })
+        {
+            self.shape_builtin = false;
+        }
         macro_rules! take {
             ($($f:ident),+) => { $( if def.$f.is_some() { self.$f = def.$f.clone(); } )+ };
         }
@@ -136,7 +164,7 @@ impl MergedRule {
 fn loc(file: &ParsedFile, offset: usize) -> Loc {
     Loc {
         origin: file.origin.label(),
-        at: Some(line_col(&file.src, offset)),
+        at: Some(file.line_col(offset)),
     }
 }
 
@@ -231,9 +259,9 @@ pub struct Rule {
     pub secret_group: usize,
     /// Lowercased keywords; empty means "always run".
     pub keywords: Vec<String>,
-    /// Most newlines a match can contain (`None`: unbounded or large). Lets
-    /// the engine scan only the lines around a keyword hit.
-    pub max_lines: Option<usize>,
+    /// Most newlines a match can contain (`None`: unbounded or large); see
+    /// [`Rule::max_lines`]. Computed on first use for built-in rules.
+    max_lines: OnceLock<Option<usize>>,
     /// Where the rule was first defined, e.g. `<builtin:secrets>:42:1` or
     /// `.nymize.toml:3:6` (for `nymize explain`).
     pub defined_at: String,
@@ -257,6 +285,35 @@ pub struct RuleMatch {
 }
 
 impl Rule {
+    /// Most newlines a match can contain (`None`: unbounded or more than
+    /// 16). Lets the engine scan only the lines around a keyword hit.
+    pub fn max_lines(&self) -> Option<usize> {
+        *self.max_lines.get_or_init(|| {
+            let hir = regex_syntax::ParserBuilder::new()
+                .utf8(false)
+                .build()
+                .parse(self.regex.pattern())
+                .unwrap_or_else(|e| panic!("built-in rule pattern failed to parse: {e}"));
+            shape_max_lines(&hir)
+        })
+    }
+
+    /// What compile-time checks do for other rules, for built-in rules
+    /// (which skip them for start-up speed): the pattern compiles and has
+    /// the `secret_group`. Used by the test suite.
+    pub fn check_builtin(&self) -> Result<(), String> {
+        let re = LazyRegex::build(self.regex.pattern()).map_err(|e| e.to_string())?;
+        let groups = re.captures_len() - 1;
+        if self.secret_group > groups {
+            return Err(format!(
+                "secret_group = {}, but the pattern has only {groups} capture group(s)",
+                self.secret_group
+            ));
+        }
+        let _ = self.max_lines();
+        Ok(())
+    }
+
     /// Case-insensitive keyword pre-check (simple version; the engine uses
     /// one Aho-Corasick automaton over all rules instead).
     pub fn keyword_hit(&self, hay: &[u8]) -> bool {
@@ -441,45 +498,37 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
     let bad_pattern = |e: &dyn std::fmt::Display| {
         pattern_loc.err(format!("rule {:?}: invalid pattern:\n{e}", m.id))
     };
-    // Syntax check (fast) and shape analysis; built-in patterns are
-    // compiled on first use.
-    let hir = regex_syntax::ParserBuilder::new()
-        .utf8(false)
-        .build()
-        .parse(pattern)
-        .map_err(|e| bad_pattern(&e))?;
-    // Bounded multi-line matches still get a line window; large bounds
-    // are not worth it.
-    let max_lines = max_newlines(&hir).filter(|&n| n <= 16);
-    let regex = if matches!(m.source, RuleSource::Builtin { .. }) {
-        let groups = hir.properties().explicit_captures_len();
-        (
-            LazyRegex {
-                pattern: pattern.clone(),
-                cell: OnceLock::new(),
-            },
-            groups,
-        )
+    let secret_group = m.secret_group.unwrap_or(0);
+    let max_lines = OnceLock::new();
+    // Built-in patterns are parsed and compiled on first use, which keeps
+    // start-up fast for hooks; the test suite checks all of them (see
+    // `Rule::check_builtin`). Other rules are checked now.
+    let regex = if m.shape_builtin {
+        LazyRegex {
+            pattern: pattern.clone(),
+            cell: OnceLock::new(),
+        }
     } else {
+        let hir = regex_syntax::ParserBuilder::new()
+            .utf8(false)
+            .build()
+            .parse(pattern)
+            .map_err(|e| bad_pattern(&e))?;
+        let _ = max_lines.set(shape_max_lines(&hir));
         let re = LazyRegex::build(pattern).map_err(|e| bad_pattern(&e))?;
         let groups = re.captures_len() - 1;
+        if secret_group > groups {
+            return Err(ctx(format!(
+                "secret_group = {secret_group}, but the pattern has only {groups} capture group(s)"
+            )));
+        }
         let cell = OnceLock::new();
         let _ = cell.set(re);
-        (
-            LazyRegex {
-                pattern: pattern.clone(),
-                cell,
-            },
-            groups,
-        )
+        LazyRegex {
+            pattern: pattern.clone(),
+            cell,
+        }
     };
-    let (regex, groups) = regex;
-    let secret_group = m.secret_group.unwrap_or(0);
-    if secret_group > groups {
-        return Err(ctx(format!(
-            "secret_group = {secret_group}, but the pattern has only {groups} capture group(s)"
-        )));
-    }
     if let Some(e) = m.min_entropy
         && !(0.0..=8.0).contains(&e)
     {
@@ -534,6 +583,12 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
             .collect(),
         tests: m.tests.clone().unwrap_or_default(),
     })
+}
+
+/// [`Rule::max_lines`] from a parsed pattern: bounded multi-line matches
+/// still get a line window; large bounds are not worth it.
+fn shape_max_lines(hir: &regex_syntax::hir::Hir) -> Option<usize> {
+    max_newlines(hir).filter(|&n| n <= 16)
 }
 
 /// Most `\n` bytes a match of `hir` can contain (`None` = unbounded).
@@ -608,6 +663,19 @@ mod tests {
         ParsedFile::parse(origin, src).unwrap()
     }
 
+    #[test]
+    fn indexed_line_col_matches_scan() {
+        let src = "version = 1\n# é comment\n\n[[rules]]\nid = \"x\"\n";
+        let f = file(Origin::Builtin("t".into()), src);
+        for off in 0..=src.len() + 3 {
+            assert_eq!(
+                f.line_col(off),
+                crate::error::line_col(src, off),
+                "offset {off}"
+            );
+        }
+    }
+
     fn compile(src: &str) -> Result<Vec<Rule>, ConfigError> {
         compile_rules(&[file(Origin::User("config.toml".into()), src)])
     }
@@ -652,6 +720,29 @@ no_match = ["acme_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "acme_prod_{{gen:alnum
         for unbounded in [r"[\s\S]+", r"(?s).*", r"[^x]{4,}", r"a\s*b"] {
             assert_eq!(p(unbounded), None, "{unbounded}");
         }
+    }
+
+    #[test]
+    fn override_of_a_builtin_pattern_is_checked_at_load() {
+        let builtin = ParsedFile::parse(
+            Origin::Builtin("t".into()),
+            "version = 1\n[[rules]]\nid = \"t.x\"\ncategory = \"secret\"\nseverity = \"high\"\npattern = 'ab(c)'\nsecret_group = 1\n",
+        )
+        .unwrap();
+        let user = |body: &str| {
+            ParsedFile::parse(
+                Origin::User("u.toml".into()),
+                format!("version = 1\n[[rules]]\nid = \"t.x\"\n{body}\n"),
+            )
+            .unwrap()
+        };
+        let e = compile_rules(&[builtin.clone(), user("pattern = 'ab(c'")]).unwrap_err();
+        assert!(e.to_string().contains("invalid pattern"), "{e}");
+        let e = compile_rules(&[builtin.clone(), user("secret_group = 2")]).unwrap_err();
+        assert!(e.to_string().contains("secret_group = 2"), "{e}");
+        // Overrides of other fields keep the lazy path.
+        let r = compile_rules(&[builtin, user("severity = \"critical\"")]).unwrap();
+        assert!(!r[0].regex.is_compiled());
     }
 
     #[test]
