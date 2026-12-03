@@ -1,0 +1,214 @@
+# Configuration
+
+## Files and layers
+
+| Layer | File | Notes |
+|---|---|---|
+| Built-in | rule packs compiled into `redact` | `secrets`, `cloud`, `gitleaks`, `pii-common` (all on by default) |
+| User | `~/.config/redact/config.toml` (`$XDG_CONFIG_HOME`, or `REDACT_CONFIG_DIR`) | Ignored with `--no-user-config` |
+| Extra | `--config FILE` | Applied after the user file |
+| Project | `.redact.toml` at the project root | See [trust](#project-files-and-trust) |
+
+Later layers override earlier ones. The project root is the nearest
+ancestor directory that contains `.redact.toml` or `.git`.
+
+`redact config show` prints the effective settings and the file each one
+comes from. `redact config schema` prints the JSON schema. With the
+schema saved somewhere, a first-line comment such as
+`#:schema ./redact-config.v1.json` gives completion and checking in
+editors that use Taplo (Even Better TOML).
+
+Every file must start with `version = 1`. Unknown keys are errors.
+Errors point at the place: `.redact.toml:23:11: rule "acme-api-token":
+invalid pattern: unclosed group`.
+
+## Example
+
+```toml
+version = 1
+
+level = "balanced"                     # strict | balanced | relaxed
+packs = ["secrets", "cloud", "gitleaks", "pii-common"]
+disable = ["gitleaks.generic-api-key"]
+
+[levels]
+cli = "balanced"                       # `redact` on the command line
+agent = "strict"                       # AI tool hooks (Claude Code)
+[[levels.paths]]
+glob = "**/*.log"
+level = "strict"
+
+[vault]
+enabled = true
+ttl = "7d"                             # since last use; "0" = forever
+
+[terms]                                # literal values, always hidden
+values = ["Project Nightingale", "acme-billing-internal"]
+files = ["~/.config/redact/terms.txt"] # one value per line
+case_sensitive = false
+label = "TERM"                         # → <TERM_1>
+severity = "high"
+
+[keys]                                 # extra key names whose values are secret
+names = ["x-internal-auth", "session_secret"]
+
+[[rules]]
+id = "acme-api-token"
+description = "ACME internal API token"
+category = "secret"
+severity = "high"
+pattern = '''\b(acme_(?:live|test)_)([A-Za-z0-9]{32})\b'''
+secret_group = 2                       # only this group is replaced: acme_live_<ACME_TOKEN_1>
+keywords = ["acme_live_", "acme_test_"]
+min_entropy = 3.2
+placeholder = "ACME_TOKEN"
+paths = ["**", "!**/fixtures/**"]
+[rules.tests]
+match = ["token=acme_live_{{gen:alnum32}}"]
+no_match = ["acme_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"]
+
+[safe]
+hashes = ["sha256:…"]                  # written by `redact:allow-always`
+regexes = ['''@example\.(com|org)$''']
+paths = ["tests/fixtures/**"]
+[[safe.rules]]
+rule = "ip.v4"
+regexes = ['''^10\.0\.0\.1$''']
+```
+
+## Top-level keys
+
+| Key | Type | Meaning |
+|---|---|---|
+| `version` | `1` | Required. |
+| `level` | level | Default inspection level. Default `balanced`. |
+| `packs` | list | Built-in packs to enable. The last file that sets it wins. Default: all. |
+| `disable` | list | Rule ids to turn off (`redact rules list` shows ids). |
+| `[levels]` | table | `cli`, `agent`: level per client. `[[levels.paths]]`: `glob` + `level`. |
+| `[vault]` | table | `enabled` (default `true`), `ttl` (default `"7d"`; `"12h"`, `"30m"`, `"0"`). |
+| `[terms]` | table | `values`, `files`, `case_sensitive` (default `false`), `label` (default `TERM`), `severity` (default `high`). |
+| `[keys]` | table | `names`: extra key names, matched as whole names (`x-internal-auth: …`). |
+| `[[rules]]` | list | New rules, or overrides of existing rules by `id`. |
+| `[safe]` | table | Values that are never reported. |
+
+## Levels and actions
+
+The level is taken from, in order: `--level` > the last matching
+`[[levels.paths]]` glob (for files, or `--path-hint` on stdin) > the
+client level (`[levels] cli` / `agent`) > `level` > `balanced`.
+
+Each finding has a **severity** and a **confidence**. The level turns
+them into an action:
+
+| Level | Critical (high / medium / low conf.) | High | Medium | Low |
+|---|---|---|---|---|
+| strict | block / block / block | block / redact / ask | redact / redact / ask | redact / redact / warn |
+| balanced | block / block / ask | redact / redact / warn | redact / warn / warn | warn / warn / allow |
+| relaxed | block / block / ask | redact / warn / allow | warn / allow / allow | allow / allow / allow |
+
+Critical findings (private keys, cloud credentials) never drop below the
+balanced row, whatever the level. Only a safe-list entry skips them.
+
+What the actions mean:
+
+| Action | `redact` | `redact scan` | Claude Code prompt | Claude Code tool output |
+|---|---|---|---|---|
+| block | replaced | reported, exit 1 | blocked; only the cleaned copy can be sent | replaced (reads denied up front) |
+| ask | replaced | reported, exit 1 | blocked; resend with `redact:allow ` | replaced (reads ask up front) |
+| redact | replaced | reported, exit 1 | blocked; resend with `redact:allow ` | replaced |
+| warn | kept, noted on stderr | reported, exit 0 | sent, with a note | kept, with a note |
+| allow | kept | not reported | sent | kept |
+
+`redact scan --fail-on warn` makes warnings fail too.
+
+Default severities: critical for private keys and cloud credentials;
+high for API tokens, credit cards, IBANs and terms; medium for emails,
+phone numbers, public IPs and generic `key=value` secrets; low for
+private IPs, certificates and home-directory paths.
+
+## Rules
+
+A new rule needs `id`, `category`, `severity` and `pattern`.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique id. Reusing a built-in id overrides fields of that rule. |
+| `description` | Shown by `redact rules list` and `explain`. |
+| `category` | `secret`, `cloud`, `private_key`, `certificate`, `email`, `phone`, `credit_card`, `iban`, `ip`, `national_id`, `term`, `path`, `generic`. |
+| `severity` | `low`, `medium`, `high`, `critical`. |
+| `confidence` | `low`, `medium`, `high` (default `high`). |
+| `pattern` | Rust [`regex`](https://docs.rs/regex) syntax, matched on bytes. Linear time: no look-around or back-references. Use `(?i)` for case-insensitive. |
+| `secret_group` | Capture group that holds the secret (default 0: the whole match). Only that part is replaced. |
+| `keywords` | Case-insensitive strings; the regex only runs on input that contains one. Strongly recommended for speed. |
+| `min_entropy` | Minimum Shannon entropy (bits per byte) of the secret. |
+| `validator` | `luhn`, `iban`, `jwt` or `none`. A failing value is dropped. |
+| `placeholder` | Label: `OPENAI_KEY` → `<OPENAI_KEY_1>`. `[A-Z][A-Z0-9_]*`, at most 32 characters. |
+| `formatter` | `plain` (default), `email`, `ipv4`, `ipv6`, `url-cred`: keep part of the shape (`<EMAIL_1>@gmail.com`, `10.0.1.<IP_1>`). |
+| `paths` | Globs where the rule applies; `!glob` excludes. |
+| `supersedes` | Rule ids this rule wins against on overlapping text. |
+| `[rules.tests]` | `match` / `no_match` examples, run by `redact rules test`. `{{gen:alnum32}}` and similar expand to generated fake data, so no real secrets go in the file. |
+
+`redact rules add` builds a rule from a sample you type (not echoed): it
+suggests a pattern, keyword and severity, writes a generated test case
+(never your sample) and shows the TOML before saving it.
+
+## Safe list
+
+Values listed here are never reported:
+
+| Key | Meaning |
+|---|---|
+| `hashes` | `sha256:<hex>` of the exact value. `redact:allow-always` in Claude Code adds these to the user file. |
+| `regexes` | A finding is dropped if its value matches. |
+| `paths` | Files (globs) that are never scanned for findings. |
+| `[[safe.rules]]` | Per rule: `rule` id with `regexes`, `stopwords` (substring), `hashes`, `paths`. |
+
+Documentation values (AWS `…EXAMPLE` keys, RFC 5737 IP ranges, RFC 2606
+domains, 555-01xx phone numbers, published test card numbers) are
+already treated as examples.
+
+## Project files and trust
+
+A `.redact.toml` can be committed so a team shares rules and terms. A
+project file may **add** rules and terms and make things **stricter**
+without any confirmation. Settings that **weaken** protection are
+ignored until you run `redact trust` in that project:
+
+- `disable` entries and any `[safe]` entry;
+- `packs` that leave out a default pack;
+- a `level` or `[levels]` value lower than what applies without the file;
+- `[terms]` with a lower `severity` or `case_sensitive = true`;
+- overrides of existing rules that lower severity or confidence, or change
+  `category`, `pattern`, `keywords`, `min_entropy`, `validator`,
+  `secret_group`, `formatter`, `paths`, or add `supersedes`.
+
+`redact trust --show` lists them. `redact trust` asks, then records the
+file's path and SHA-256 in `~/.local/share/redact/trust.toml`. Any change
+to the file makes it untrusted again. `redact trust --revoke` removes the
+record. The Claude Code plugin says at session start when a project has
+untrusted settings.
+
+## Vault
+
+Placeholders are kept in an encrypted vault per project (outside a
+project: `global`), so the same value gets the same placeholder and
+`redact unredact` can restore it. See [privacy.md](privacy.md) for the
+format and key handling.
+
+```sh
+redact vault status        # which vault, how many entries, where the key is
+redact vault ttl 30d       # keep unused entries for 30 days
+redact vault clear         # delete this project's vault
+```
+
+`[vault] enabled = false` or `--no-vault` keeps placeholders for one run
+only; the output cannot be unredacted.
+
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `REDACT_CONFIG_DIR` | Replaces `~/.config/redact`. |
+| `REDACT_DATA_DIR` | Replaces `~/.local/share/redact` (vaults, key file, trust store, plugin state). |
+| `REDACT_NO_KEYCHAIN` | Same as `--no-keychain`: use the key file, never the OS keychain. |
+| `REDACT_NO_CLIPBOARD` | The Claude Code hooks do not copy cleaned prompts to the clipboard. |

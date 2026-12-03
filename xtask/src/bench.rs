@@ -1,6 +1,6 @@
-//! `cargo xtask bench-stream [--mb N] [--layers | --rss]`: streaming
-//! throughput on generated logs (typical and secret-dense), time per layer,
-//! or peak memory. Run with `--release`.
+//! `cargo xtask bench-stream [--mb N] [--layers | --rss [--max-rss-mib M]]`:
+//! streaming throughput on generated logs (typical and secret-dense), time
+//! per layer, or peak memory (failing above M MiB). Run with `--release`.
 
 use std::process::ExitCode;
 use std::time::Instant;
@@ -46,7 +46,11 @@ pub fn run(args: &[String]) -> ExitCode {
         .and_then(|w| w[1].parse().ok())
         .unwrap_or(32);
     if args.iter().any(|a| a == "--rss") {
-        return rss(mb);
+        let max = args
+            .windows(2)
+            .find(|w| w[0] == "--max-rss-mib")
+            .and_then(|w| w[1].parse().ok());
+        return rss(mb, max);
     }
     if args.iter().any(|a| a == "--layers") {
         layers(mb, 200);
@@ -112,7 +116,7 @@ fn peak_rss_kib() -> Option<u64> {
 
 /// `cargo xtask bench-stream --rss --mb N`: streams N MiB generated on the
 /// fly (1 secret line / 50) and reports peak RSS. Linux only.
-fn rss(mb: usize) -> ExitCode {
+fn rss(mb: usize, max_mib: Option<u64>) -> ExitCode {
     let engine = match crate::eval::build_engine() {
         Ok(e) => e,
         Err(e) => {
@@ -146,15 +150,26 @@ fn rss(mb: usize) -> ExitCode {
     }
     s.push(&chunk, &mut out);
     let (_, sum) = s.finish(&mut out);
+    let peak = peak_rss_kib();
     println!(
         "streamed {} MiB in {:.1}s, {} findings; peak RSS {} KiB (engine loaded: {} KiB)",
         total >> 20,
         t.elapsed().as_secs_f64(),
         sum.findings,
-        peak_rss_kib().map_or("?".into(), |k| k.to_string()),
+        peak.map_or("?".into(), |k| k.to_string()),
         before.map_or("?".into(), |k| k.to_string()),
     );
-    ExitCode::SUCCESS
+    match (max_mib, peak) {
+        (Some(max), Some(k)) if k > max << 10 => {
+            eprintln!("peak RSS {k} KiB is over the limit of {max} MiB");
+            ExitCode::FAILURE
+        }
+        (Some(_), None) => {
+            eprintln!("peak RSS unavailable (Linux only)");
+            ExitCode::FAILURE
+        }
+        _ => ExitCode::SUCCESS,
+    }
 }
 
 /// `cargo xtask bench-stream --layers`: time per detection layer.

@@ -1,6 +1,8 @@
 # Performance
 
-Measured with `cargo xtask bench` (single thread, release build).
+Measured with `cargo xtask bench-stream` (single thread, release build).
+
+The nightly workflow (`.github/workflows/nightly.yml`) reports throughput and time per layer, and fails if streaming 1 GiB needs more than 32 MiB peak RSS (`bench-stream --rss --mb 1024 --max-rss-mib 32`) or if precision/recall on 50 corpus seeds regress.
 
 | | Plan target | M1 result |
 |---|---|---|

@@ -152,7 +152,8 @@ impl KvDetector {
             assign: assignment_regex(KEY_NAMES),
             custom,
             cookie: RegexBuilder::new(
-                r"(?im-u)^[ \t]*(?P<set>set-)?cookie[ \t]*:[ \t]*(?P<v>[^\r\n]+)",
+                // `curl -v` prefixes header lines with `> ` / `< `.
+                r"(?im-u)^[ \t]*(?:[<>][ \t]*)?(?P<set>set-)?cookie[ \t]*:[ \t]*(?P<v>[^\r\n]+)",
             )
             .build()
             .expect("cookie regex compiles"),
@@ -532,6 +533,10 @@ mod tests {
             .map(|(_, v)| v)
             .collect();
         assert_eq!(v, ["abcd1234efgh", "Zz9Yy8Xx7", "31d4d96e407aad42"]);
+        // curl -v output.
+        let s = "> Cookie: sid=abcd1234efgh\n< Set-Cookie: auth=1111111122222222; Path=/";
+        let v: Vec<String> = run(s).into_iter().map(|(_, v)| v).collect();
+        assert_eq!(v, ["abcd1234efgh", "1111111122222222"]);
         // The Cookie header itself is not taken as one big value.
         assert!(!values(s).iter().any(|v| v.contains('=')));
     }
