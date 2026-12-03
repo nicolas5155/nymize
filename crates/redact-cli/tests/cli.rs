@@ -3,76 +3,12 @@
 //!
 //! Inputs are generated (fake) data; nothing secret-shaped is committed.
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
 
 use redact_core::testgen::{Gen, expand, instantiate};
 
-struct Env {
-    tmp: tempfile::TempDir,
-    proj: PathBuf,
-}
-
-impl Env {
-    fn new() -> Env {
-        let tmp = tempfile::tempdir().unwrap();
-        let proj = tmp.path().join("proj");
-        std::fs::create_dir_all(proj.join(".git")).unwrap();
-        Env { tmp, proj }
-    }
-
-    fn write(&self, name: &str, text: &str) -> PathBuf {
-        let p = self.proj.join(name);
-        std::fs::write(&p, text).unwrap();
-        p
-    }
-
-    fn run(&self, args: &[&str], stdin: Option<&str>) -> Out {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_redact"));
-        cmd.args(args)
-            .current_dir(&self.proj)
-            .env("REDACT_CONFIG_DIR", self.tmp.path().join("cfg"))
-            .env("REDACT_DATA_DIR", self.tmp.path().join("data"))
-            .env("REDACT_NO_KEYCHAIN", "1")
-            .env_remove("DBUS_SESSION_BUS_ADDRESS")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let mut child = cmd.spawn().unwrap();
-        let mut sin = child.stdin.take().unwrap();
-        if let Some(s) = stdin {
-            sin.write_all(s.as_bytes()).unwrap();
-        }
-        drop(sin);
-        let o = child.wait_with_output().unwrap();
-        // Temp paths differ per run; normalize them for snapshots.
-        let tmp = self.tmp.path().to_string_lossy().into_owned();
-        let norm = |b: &[u8]| String::from_utf8_lossy(b).replace(&tmp, "[TMP]");
-        Out {
-            code: o.status.code().unwrap_or(-1),
-            stdout: norm(&o.stdout),
-            stderr: norm(&o.stderr),
-        }
-    }
-}
-
-#[derive(Debug)]
-struct Out {
-    code: i32,
-    stdout: String,
-    stderr: String,
-}
-
-impl Out {
-    /// Snapshot form: exit code, stdout, stderr.
-    fn snap(&self) -> String {
-        format!(
-            "exit: {}\n--- stdout\n{}--- stderr\n{}",
-            self.code, self.stdout, self.stderr
-        )
-    }
-}
+mod common;
+use common::Env;
 
 /// A small support-ticket style document with generated values.
 fn sample() -> String {

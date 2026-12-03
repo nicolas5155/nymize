@@ -1,0 +1,36 @@
+---
+source: crates/redact-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+--- stderr
+Create a rule from one sample value. The sample is not shown, saved or written
+anywhere; the rule keeps its prefix, characters and length, and its tests use
+generated values.
+
+Paste a sample value (hidden): 
+Fixed prefix (text before the random part; "none" for no prefix) [acme_live_]: 
+  random part: 32 characters from [A-Za-z0-9]
+Length of the random part (N or MIN-MAX) [32]: 
+Rule id [acme-live-token]: 
+Description [Token starting with acme_live_]: 
+Severity (critical, high, medium, low) [high]: 
+Placeholder label [ACME_LIVE_TOKEN]: 
+
+[[rules]]
+id = "acme-live-token"
+description = "Token starting with acme_live_"
+category = "secret"
+severity = "high"
+pattern = '''\bacme_live_([A-Za-z0-9]{32})\b'''
+secret_group = 1
+keywords = ["acme_live_"]
+placeholder = "ACME_LIVE_TOKEN"
+# Tests use generated values, not the sample you entered.
+[rules.tests]
+match = ["token: acme_live_{{gen:alnum32}}"]
+no_match = ["token: acme_live_{{gen:alnum31}}"]
+
+Add this rule to .redact.toml? [y/N]: 
+added rule acme-live-token to .redact.toml

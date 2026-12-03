@@ -31,7 +31,8 @@ pub use mask::{MaskedPreview, mask};
 pub use placeholder::{MemoryStore, PlaceholderStore, Unredacted, unredact};
 pub use policy::{LevelPolicy, LevelSource, action};
 pub use rule::{
-    LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,
+    LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, check_rule_id,
+    compile_rules,
 };
 pub use safe::{SafeList, safe_hash};
 pub use stream::{StreamRedactor, StreamSummary};

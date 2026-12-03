@@ -567,7 +567,7 @@ fn max_newlines(hir: &regex_syntax::hir::Hir) -> Option<usize> {
 }
 
 /// Rule ids: lowercase letters, digits, `.`, `-`, `_`; 1–80 chars.
-fn check_rule_id(id: &str) -> Result<(), String> {
+pub fn check_rule_id(id: &str) -> Result<(), String> {
     let ok = !id.is_empty()
         && id.len() <= 80
         && id

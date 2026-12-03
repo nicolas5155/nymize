@@ -15,9 +15,27 @@ pub fn render() -> String {
         "Config and rule file for redact: ~/.config/redact/config.toml, .redact.toml, or built-in packs."
             .into(),
     );
-    let mut s = serde_json::to_string_pretty(&schema).expect("schema serializes");
+    let value = serde_json::to_value(&schema).expect("schema serializes");
+    let mut s = serde_json::to_string_pretty(&sorted(value)).expect("schema serializes");
     s.push('\n');
     s
+}
+
+/// Sorts object keys recursively. Without this the output depends on
+/// whether serde_json's `preserve_order` feature is on in the build (the
+/// CLI turns it on to keep the key order of settings files it edits, so a
+/// workspace build and an xtask-only build would disagree).
+fn sorted(v: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::Object(m) => {
+            let mut entries: Vec<(String, Value)> = m.into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Object(entries.into_iter().map(|(k, v)| (k, sorted(v))).collect())
+        }
+        Value::Array(a) => Value::Array(a.into_iter().map(sorted).collect()),
+        other => other,
+    }
 }
 
 pub fn run(check: bool) -> ExitCode {

@@ -26,6 +26,15 @@ pub enum VaultChoice {
     },
 }
 
+/// What every command needs: directories and the loaded config layers.
+pub struct Base {
+    pub global: Global,
+    pub dirs: Dirs,
+    pub cwd: PathBuf,
+    pub loaded: Loaded,
+}
+
+/// A [`Base`] plus the engine and vault choice (commands that scan).
 pub struct Session {
     pub global: Global,
     pub dirs: Dirs,
@@ -51,8 +60,8 @@ pub fn keychain(global: &Global) -> Box<dyn Keychain> {
     }
 }
 
-impl Session {
-    pub fn open(global: Global) -> Result<Session> {
+impl Base {
+    pub fn open(global: Global) -> Result<Base> {
         let dirs = dirs()?;
         let cwd = std::env::current_dir().map_err(|e| CliError::io_on("current directory", e))?;
         let loaded = load(
@@ -64,45 +73,84 @@ impl Session {
                 no_project: false,
             },
         )?;
-        let (enabled, ttl) = loaded.vault_settings();
-        let use_vault = enabled && !global.no_vault;
-        let key = match vault_key(&dirs, keychain(&global).as_ref()) {
-            Ok((key, source)) => {
-                if global.verbose
-                    && let KeySource::File(p) = &source
-                {
-                    note(&format!(
-                        "vault key from {} (no OS keychain available)",
-                        p.display()
-                    ));
-                }
-                Some(key)
-            }
+        Ok(Base {
+            global,
+            dirs,
+            cwd,
+            loaded,
+        })
+    }
+
+    /// `path` relative to the working directory when it is below it.
+    pub fn display_path(&self, path: &Path) -> String {
+        display_path(&self.cwd, path)
+    }
+
+    /// Vault for this run: `--vault`, else the project's, else "global".
+    pub fn vault_name(&self) -> Result<String> {
+        let name = match &self.global.vault {
+            Some(n) => n.clone(),
+            None => self
+                .loaded
+                .project
+                .as_ref()
+                .map_or_else(|| GLOBAL.to_owned(), |p| p.id.clone()),
+        };
+        if !redact_platform::vault::valid_name(&name) {
+            return Err(CliError::usage(format!(
+                "invalid vault name {name:?} (use a-z, 0-9, '-', '_')"
+            )));
+        }
+        Ok(name)
+    }
+
+    /// Loads (or creates) the vault key, noting a key-file fallback with -v.
+    pub fn vault_key(&self) -> Result<(Key, KeySource), redact_platform::keys::KeyError> {
+        let r = vault_key(&self.dirs, keychain(&self.global).as_ref());
+        if self.global.verbose
+            && let Ok((_, KeySource::File(p))) = &r
+        {
+            note(&format!(
+                "vault key from {} (no OS keychain available)",
+                p.display()
+            ));
+        }
+        r
+    }
+}
+
+/// `path` relative to `cwd` when it is below it.
+pub fn display_path(cwd: &Path, path: &Path) -> String {
+    path.strip_prefix(cwd).unwrap_or(path).display().to_string()
+}
+
+impl Session {
+    pub fn from_base(base: Base) -> Result<Session> {
+        let (enabled, ttl) = base.loaded.vault_settings();
+        let use_vault = enabled && !base.global.no_vault;
+        let key = match base.vault_key() {
+            Ok((key, _)) => Some(key),
             // Without a vault the key only keys finding hashes, so a
             // throwaway key is fine.
             Err(_) if !use_vault => None,
             Err(e) => return Err(e.into()),
         };
         let hash = key.as_ref().map_or_else(random_bytes::<32>, hash_key);
-        let engine = loaded.engine(hash)?;
+        let engine = base.loaded.engine(hash)?;
         let vault = match key {
-            Some(key) if use_vault => {
-                let name = match &global.vault {
-                    Some(n) => n.clone(),
-                    None => loaded
-                        .project
-                        .as_ref()
-                        .map_or_else(|| GLOBAL.to_owned(), |p| p.id.clone()),
-                };
-                if !redact_platform::vault::valid_name(&name) {
-                    return Err(CliError::usage(format!(
-                        "invalid vault name {name:?} (use a-z, 0-9, '-', '_')"
-                    )));
-                }
-                VaultChoice::On { name, key, ttl }
-            }
+            Some(key) if use_vault => VaultChoice::On {
+                name: base.vault_name()?,
+                key,
+                ttl,
+            },
             _ => VaultChoice::Off,
         };
+        let Base {
+            global,
+            dirs,
+            cwd,
+            loaded,
+        } = base;
         let s = Session {
             global,
             dirs,
@@ -148,10 +196,7 @@ impl Session {
 
     /// `path` relative to the working directory when it is below it.
     pub fn display_path(&self, path: &Path) -> String {
-        path.strip_prefix(&self.cwd)
-            .unwrap_or(path)
-            .display()
-            .to_string()
+        display_path(&self.cwd, path)
     }
 
     /// Scan context for an input. `file` is the input path (`None`: stdin);

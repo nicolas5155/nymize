@@ -1,0 +1,21 @@
+---
+source: crates/redact-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+config files (later ones override earlier ones):
+  built-in packs
+  user     [TMP]/cfg/config.toml
+  project  .redact.toml  (not trusted: 3 setting(s) ignored; see `redact trust`)
+packs:        secrets, cloud, gitleaks, pii-common  (default)
+level:        balanced  (default)
+  agent      strict  (from [TMP]/cfg/config.toml)
+  path **/*.log: strict  (from .redact.toml)
+vault:        on  (default)
+  ttl        2d  (from [TMP]/cfg/config.toml)
+rules:        245 (built-in 245, user 0, project 0)
+terms:        1 value(s), 0 term file(s) (values not shown)
+keys:         x-internal-auth
+safe list:    0 hash(es), 0 regex(es), 0 path(s), 0 rule entries
+--- stderr

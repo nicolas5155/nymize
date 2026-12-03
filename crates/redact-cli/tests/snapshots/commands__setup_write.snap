@@ -1,0 +1,35 @@
+---
+source: crates/redact-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+--- stderr
+Claude Code will be denied direct reads of these files (20 new rule(s) for
+permissions.deny in [TMP]/home/.claude/settings.json):
+  Read(**/.env.local)
+  Read(**/.env.*.local)
+  Read(**/.env.production)
+  Read(**/.env.prod)
+  Read(**/*.pem)
+  Read(**/*.key)
+  Read(**/*.p12)
+  Read(**/*.pfx)
+  Read(**/id_rsa*)
+  Read(**/id_ecdsa*)
+  Read(**/id_ed25519*)
+  Read(**/*.kdbx)
+  Read(**/.npmrc)
+  Read(**/.pypirc)
+  Read(**/.netrc)
+  Read(~/.aws/credentials)
+  Read(~/.ssh/**)
+  Read(~/.docker/config.json)
+  Read(~/.kube/config)
+  Read(/[TMP]/data/**)
+Write them? [y/N]: 
+updated [TMP]/home/.claude/settings.json
+
+Deny rules do not stop shell commands (for example `cat .env`). The redact plugin
+redacts their output; for a real boundary, also turn on the Claude Code sandbox
+(/sandbox).

@@ -2,23 +2,40 @@
 
 #![forbid(unsafe_code)]
 
+/// A line for the user on stderr (prompts, confirmations, results of
+/// commands that change config). Never pass raw findings.
+macro_rules! say {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr().lock(), $($t)*);
+    }};
+}
+
 mod args;
+mod cfgfile;
+mod cmd_config;
 mod cmd_explain;
 mod cmd_redact;
+mod cmd_rules;
 mod cmd_scan;
+mod cmd_setup;
+mod cmd_trust;
 mod cmd_unredact;
+mod cmd_vault;
 mod error;
 mod io;
+mod prompt;
 mod report;
 mod session;
 mod store;
+mod wizard;
 
 use std::process::ExitCode;
 
 use clap::Parser;
 
 use crate::args::{Cli, Command};
-use crate::session::{Session, note};
+use crate::session::{Base, Session, note};
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -28,11 +45,21 @@ fn main() -> ExitCode {
         );
         return ExitCode::from(error::code::USAGE);
     }
-    let result = Session::open(cli.global).and_then(|s| match &cli.command {
-        None => cmd_redact::run(&s, &cli.redact),
-        Some(Command::Scan(a)) => cmd_scan::run(&s, a),
-        Some(Command::Unredact(a)) => cmd_unredact::run(&s, a),
-        Some(Command::Explain(a)) => cmd_explain::run(&s, a),
+    let result = Base::open(cli.global).and_then(|b| match &cli.command {
+        // Commands that only read or change configuration.
+        Some(Command::Rules(c)) => cmd_rules::run(&b, c),
+        Some(Command::Trust(a)) => cmd_trust::run(&b, a),
+        Some(Command::Config(c)) => cmd_config::run(&b, c),
+        Some(Command::Vault(c)) => cmd_vault::run(&b, c),
+        Some(Command::Setup(c)) => cmd_setup::run(&b, c),
+        // Commands that scan text.
+        cmd => Session::from_base(b).and_then(|s| match cmd {
+            None => cmd_redact::run(&s, &cli.redact),
+            Some(Command::Scan(a)) => cmd_scan::run(&s, a),
+            Some(Command::Unredact(a)) => cmd_unredact::run(&s, a),
+            Some(Command::Explain(a)) => cmd_explain::run(&s, a),
+            Some(_) => unreachable!("handled above"),
+        }),
     });
     match result {
         Ok(code) => code,

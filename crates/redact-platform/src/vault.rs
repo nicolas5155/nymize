@@ -143,6 +143,58 @@ impl VaultHandle {
     }
 }
 
+/// Names of the vault files that exist, sorted.
+pub fn list(dirs: &Dirs) -> Result<Vec<String>, VaultIoError> {
+    let dir = vault_dir(dirs);
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(source) => return Err(VaultIoError::Io { path: dir, source }),
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let stem = name.strip_suffix(".vault")?;
+            valid_name(stem).then(|| stem.to_owned())
+        })
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// Deletes vault `name` under its lock, without needing the key (so a
+/// vault whose key is lost can still be cleared). Returns whether it existed.
+pub fn remove(dirs: &Dirs, name: &str) -> Result<bool, VaultIoError> {
+    if !valid_name(name) {
+        return Err(VaultIoError::BadName(name.into()));
+    }
+    let dir = vault_dir(dirs);
+    let path = dir.join(format!("{name}.vault"));
+    if !path.exists() {
+        return Ok(false);
+    }
+    let io = |path: &PathBuf| {
+        let path = path.clone();
+        move |source| VaultIoError::Io { path, source }
+    };
+    let lock_path = dir.join(format!("{name}.lock"));
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(io(&lock_path))?;
+    lock.lock_exclusive().map_err(io(&lock_path))?;
+    let existed = match std::fs::remove_file(&path) {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(io(&path)(e)),
+    };
+    FileExt::unlock(&lock).map_err(io(&lock_path))?;
+    Ok(existed)
+}
+
 impl PlaceholderStore for VaultHandle {
     fn get_or_assign(&mut self, label: &str, value: &[u8]) -> String {
         self.vault.get_or_assign(label, value)
@@ -197,6 +249,24 @@ mod tests {
         h.vault_mut().clear();
         h.save().unwrap();
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn list_and_remove() {
+        let d = tempfile::tempdir().unwrap();
+        let dirs = Dirs::under(d.path());
+        assert!(list(&dirs).unwrap().is_empty());
+        for name in ["b", "a"] {
+            let mut h = VaultHandle::open(&dirs, name, key(), 0).unwrap();
+            h.get_or_assign("T", b"v");
+            h.save().unwrap();
+        }
+        assert_eq!(list(&dirs).unwrap(), ["a", "b"]);
+        // No key needed.
+        assert!(remove(&dirs, "a").unwrap());
+        assert!(!remove(&dirs, "a").unwrap());
+        assert_eq!(list(&dirs).unwrap(), ["b"]);
+        assert!(remove(&dirs, "../x").is_err());
     }
 
     #[test]

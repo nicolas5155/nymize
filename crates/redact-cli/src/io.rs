@@ -132,3 +132,17 @@ impl CliError {
         CliError::new(0, "")
     }
 }
+
+/// Writes `text` to stdout (a closed pipe ends the run quietly).
+pub fn print(text: &str) -> Result<()> {
+    let mut o = Output::open(None)?;
+    o.write(text.as_bytes())?;
+    o.flush()
+}
+
+/// Pretty JSON plus newline on stdout.
+pub fn print_json(v: &impl serde::Serialize) -> Result<()> {
+    let mut s = serde_json::to_string_pretty(v).map_err(|e| CliError::io(format!("json: {e}")))?;
+    s.push('\n');
+    print(&s)
+}

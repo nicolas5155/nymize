@@ -38,3 +38,13 @@ Verified on **Claude Code 2.1.334** (2026-12-02), using a throwaway logging plug
 - [ ] Clipboard from a hook process (wl-copy / xclip) after the hook exits.
 - [ ] Whether interactive mode writes blocked prompts to `~/.claude/history.jsonl`.
 - [ ] UserPromptExpansion payload for `/command args`.
+
+## `redact setup claude-code`
+
+Plugins cannot ship permission rules, so `redact setup claude-code` adds deny rules for secret files to `permissions.deny` (user settings by default, `--project` for `.claude/settings.json`). It shows the rules, asks before writing, keeps every other setting and is safe to run again. `--dry-run` prints the resulting file.
+
+The list covers `.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.prod`, keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ecdsa*`, `id_ed25519*`), `*.kdbx`, `.npmrc`, `.pypirc`, `.netrc`, `~/.aws/credentials`, `~/.ssh/**`, `~/.docker/config.json`, `~/.kube/config`, and redact's own data directory (vault key and vaults).
+
+**Change from the plan:** the plan listed `Read(**/.env.*)` plus `Read(!**/.env.example)`. Permission rules have no negation and deny always wins over allow, so that pair would also block `.env.example`. The common real env-file names are listed instead; other files still go through the PreToolUse scan and PostToolUse redaction.
+
+Deny rules do not cover shell commands (`cat .env`); the plugin redacts their output, and the Claude Code sandbox is the real boundary.

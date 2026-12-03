@@ -150,6 +150,144 @@ pub enum Command {
     Unredact(UnredactArgs),
     /// Show why each value was (or was not) reported.
     Explain(ExplainArgs),
+    /// List, test and add detection rules.
+    #[command(subcommand)]
+    Rules(RulesCommand),
+    /// Allow this project's .redact.toml to weaken protection.
+    Trust(TrustArgs),
+    /// Show the effective configuration or its JSON schema.
+    #[command(subcommand)]
+    Config(ConfigCommand),
+    /// Inspect or clear the placeholder vault.
+    #[command(subcommand)]
+    Vault(VaultCommand),
+    /// Configure an AI tool to work with redact.
+    #[command(subcommand)]
+    Setup(SetupCommand),
+}
+
+/// Where a command writes config.
+#[derive(Debug, Args)]
+#[group(multiple = false)]
+pub struct Scope {
+    /// This project's .redact.toml (default inside a project).
+    #[arg(long)]
+    pub project: bool,
+    /// Your user config (default outside a project).
+    #[arg(long)]
+    pub user: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RulesCommand {
+    /// List the rules in effect.
+    List(RulesListArgs),
+    /// Run the inline tests of the rules in effect (or of one file).
+    Test(RulesTestArgs),
+    /// Create a rule from a sample value (interactive).
+    Add(RulesAddArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct RulesListArgs {
+    /// Only rules from this built-in pack.
+    #[arg(long, value_name = "PACK")]
+    pub pack: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct RulesTestArgs {
+    /// Only this rule.
+    #[arg(long, value_name = "ID")]
+    pub rule: Option<String>,
+
+    /// Only test the rules defined in this config file (applied on top of
+    /// the current config).
+    #[arg(value_name = "FILE")]
+    pub file: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct RulesAddArgs {
+    #[command(flatten)]
+    pub scope: Scope,
+
+    /// Write the rule without asking for confirmation.
+    #[arg(long, short = 'y')]
+    pub yes: bool,
+}
+
+#[derive(Debug, Args)]
+#[group(multiple = false)]
+pub struct TrustArgs {
+    /// Only show the settings that need trust and whether they are trusted.
+    #[arg(long)]
+    pub show: bool,
+    /// Stop trusting this project's file.
+    #[arg(long)]
+    pub revoke: bool,
+    /// Trust without asking for confirmation.
+    #[arg(long, short = 'y')]
+    pub yes: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConfigCommand {
+    /// Effective settings and the file each one comes from.
+    Show,
+    /// JSON schema for config files (for editor completion).
+    Schema,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum VaultCommand {
+    /// Which vault is used, how many entries it has, where the key is.
+    Status,
+    /// Delete the vault: placeholders already handed out can no longer be
+    /// unredacted.
+    Clear(VaultClearArgs),
+    /// Show or set how long unused entries are kept (e.g. 7d, 12h, 30m; 0 = forever).
+    Ttl(VaultTtlArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct VaultClearArgs {
+    /// Delete every vault, not just this project's.
+    #[arg(long)]
+    pub all: bool,
+    /// Do not ask for confirmation.
+    #[arg(long, short = 'y')]
+    pub yes: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct VaultTtlArgs {
+    /// New lifetime; omit to show the current one.
+    #[arg(value_name = "DURATION")]
+    pub ttl: Option<String>,
+
+    #[command(flatten)]
+    pub scope: Scope,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SetupCommand {
+    /// Add recommended deny rules (secret files) to Claude Code settings.
+    ClaudeCode(SetupClaudeArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct SetupClaudeArgs {
+    #[command(flatten)]
+    pub scope: Scope,
+
+    /// Write without asking for confirmation.
+    #[arg(long, short = 'y')]
+    pub yes: bool,
+
+    /// Only print the settings that would be written.
+    #[arg(long, conflicts_with = "yes")]
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Args)]
