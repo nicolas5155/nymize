@@ -30,14 +30,35 @@ Verified on **Claude Code 2.1.334** (2026-12-02), using a throwaway logging plug
 - **PostToolBatch verifier:** confirmed necessary (result 4). Its block message tells the user to `/rewind` (result 6).
 - **Hook payloads include `agent_id`/`agent_type`** for subagents. Same handling, logged in masked output.
 
-## Still to check manually (interactive session)
+## Install
 
-- [ ] How `systemMessage` renders on block, allow and PreToolUse.
-- [ ] How the `ask` permission dialog looks with `permissionDecisionReason` and the `[plugin:redact]` label.
-- [ ] Recovering a blocked prompt with ↑, and the `redact:allow ` resubmit flow.
-- [ ] Clipboard from a hook process (wl-copy / xclip) after the hook exits.
+1. Install the CLI: `cargo install --git https://github.com/OWNER/redact redact-cli` (or `cargo install --path crates/redact-cli` from a checkout). The plugin looks for `redact` on `PATH`, then in `~/.cargo/bin`, `~/.local/bin` and `/usr/local/bin`; the `redact_path` option overrides this.
+2. In Claude Code: `/plugin marketplace add OWNER/redact` (or the path of a checkout), then `/plugin install redact@redact`.
+3. Optional: `redact setup claude-code` to deny direct reads of `.env`, keys and similar files.
+
+For development: `claude --plugin-dir ./plugin/redact`, and `/reload-plugins` after changes. `claude plugin validate --strict plugin/redact` and `claude plugin validate --strict .` check the plugin and the marketplace.
+
+Plugin options (`/plugin configure redact@redact`): `redact_path` (the CLI binary) and `fail_mode`. With `closed` (the default), a missing or failing redact blocks prompts and tool calls. With `open`, Claude Code continues without redaction and the session start message says so.
+
+## End-to-end checks
+
+Run on 2026-12-03 with Claude Code 2.1.335, headless (`claude -p --plugin-dir plugin/redact`), fake data:
+
+- [x] Read and Grep of `app.env`: the model quoted `DB_PASSWORD=<PASSWORD_1>`, and the transcript has no raw value.
+- [x] SessionStart context: the model explained the placeholder unprompted.
+- [x] Prompt with a secret: blocked; the reason lists the masked finding and the cleaned prompt; the cleaned copy is in `$CLAUDE_PLUGIN_DATA/cleaned-prompt.txt`.
+- [x] `redact:allow ` + the same prompt: sent.
+- [x] `cat app.env` through Bash: `ask` (in `-p` mode there is no dialog, so it acts as a deny).
+
+To check in an interactive session (`claude --plugin-dir plugin/redact` in a scratch project with a fake `app.env`):
+
+- [ ] How `systemMessage` renders on a blocked prompt, an allowed prompt with a warning, PreToolUse and PostToolUse.
+- [ ] The `ask` dialog for `cat app.env`, with the redact reason and the `[plugin:redact]` label.
+- [ ] Recovering a blocked prompt with ↑ and resubmitting it with `redact:allow `.
+- [ ] The cleaned prompt on the clipboard (wl-copy / xclip) after the hook has exited.
 - [ ] Whether interactive mode writes blocked prompts to `~/.claude/history.jsonl`.
-- [ ] UserPromptExpansion payload for `/command args`.
+- [ ] A slash command with a secret argument (UserPromptExpansion payload and block).
+- [ ] Reading a file with a (generated) private key: denied, and the model does not try `cat`.
 
 ## `redact setup claude-code`
 

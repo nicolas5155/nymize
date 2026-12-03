@@ -1,0 +1,63 @@
+#!/bin/sh
+# Hook entry point of the redact Claude Code plugin.
+#
+# Finds the redact CLI and runs `redact hook claude-code <EVENT>` with the
+# hook payload on stdin. All detection happens in the CLI; this script only
+# locates it.
+#
+# fail_mode (plugin option): "closed" (default) blocks prompts and tool calls
+# when redact is missing or fails; "open" continues without redaction.
+
+event=${1:?usage: redact-hook <EVENT>}
+# CLI versions this plugin works with (major.minor).
+want=0.1
+mode=${CLAUDE_PLUGIN_OPTION_FAIL_MODE:-closed}
+
+hint="Install the redact CLI (cargo install --git https://github.com/OWNER/redact redact-cli),
+or set its path with /plugin configure redact@redact."
+
+# Problem before redact could run: tell the user, then block or continue.
+problem() {
+    if [ "$mode" = open ]; then
+        if [ "$event" = SessionStart ]; then
+            # Drop characters that would need JSON escaping.
+            msg=$(printf '%s' "$1" | tr -d '"\\\n\t')
+            printf '{"systemMessage":"redact: %s. fail_mode is open: prompts and tool output are NOT redacted."}\n' "$msg"
+        fi
+        exit 0
+    fi
+    printf 'redact: %s.\n%s\n' "$1" "$hint" >&2
+    exit 2
+}
+
+bin=
+if [ -n "${CLAUDE_PLUGIN_OPTION_REDACT_PATH:-}" ]; then
+    bin=$CLAUDE_PLUGIN_OPTION_REDACT_PATH
+    [ -x "$bin" ] || problem "the configured redact binary is not executable: $bin"
+elif command -v redact >/dev/null 2>&1; then
+    bin=$(command -v redact)
+else
+    for p in "${HOME:-}/.cargo/bin/redact" "${HOME:-}/.local/bin/redact" /usr/local/bin/redact; do
+        if [ -x "$p" ]; then
+            bin=$p
+            break
+        fi
+    done
+fi
+[ -n "$bin" ] || problem "the redact CLI was not found"
+
+# Once per session: is it a redact this plugin understands?
+if [ "$event" = SessionStart ]; then
+    version=$("$bin" --version 2>/dev/null) || problem "cannot run $bin"
+    case $version in
+        "redact $want".*) ;;
+        *) problem "$bin is '$version'; this plugin needs redact $want.x" ;;
+    esac
+fi
+
+if [ "$mode" = open ]; then
+    # Never block: a failure means "no redaction" here.
+    "$bin" hook claude-code "$event" || exit 0
+    exit 0
+fi
+exec "$bin" hook claude-code "$event"

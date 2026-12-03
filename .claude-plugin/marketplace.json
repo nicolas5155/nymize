@@ -1,0 +1,14 @@
+{
+  "name": "redact",
+  "description": "redact: local redaction of secrets and personal data for Claude Code",
+  "owner": {
+    "name": "redact contributors"
+  },
+  "plugins": [
+    {
+      "name": "redact",
+      "source": "./plugin/redact",
+      "description": "Replaces secrets and personal data with placeholders before Claude sees them. Needs the redact CLI."
+    }
+  ]
+}
