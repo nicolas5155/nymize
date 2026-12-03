@@ -1,0 +1,3 @@
+hi, can you log in to staging for me? my password is ⟦kv.secret-assignment:{{gen:alnum12}}⟧.
+The API key for the billing sandbox was "⟦kv.secret-assignment:{{gen:alnum32}}⟧" last time I checked.
+fyi the deploy token is set to `⟦kv.secret-assignment:{{gen:alnum26}}⟧`

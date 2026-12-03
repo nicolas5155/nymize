@@ -2,7 +2,8 @@
 //!
 //! Handles `key=value`, `key: value`, `key => value`, `key := value`,
 //! `"key": "value"`, JSON escaped inside strings (`\"key\":\"value\"`),
-//! `.env` / YAML / query strings (`?token=…&`), and `Cookie:` headers.
+//! `.env` / YAML / query strings (`?token=…&`), `Cookie:` headers, and
+//! prose (`my password is hunter2`, `the API key was "…"`).
 //! Values that are placeholders, references or code expressions are skipped.
 
 use regex::bytes::{Regex, RegexBuilder};
@@ -95,12 +96,29 @@ pub const KV_ID: &str = "kv.secret-assignment";
 pub const CUSTOM_KEY_ID: &str = "kv.custom-key";
 pub const COOKIE_ID: &str = "kv.cookie";
 
+/// Words allowed between a key name and `is` in prose: `password for the
+/// staging db is …`.
+const PROSE_GAP_WORDS: usize = 4;
+
 /// Compiled key/value detector.
 #[derive(Debug, Clone)]
 pub struct KvDetector {
     assign: Regex,
     custom: Option<Regex>,
     cookie: Regex,
+    prose: Regex,
+}
+
+/// Prose: `<key> [up to 4 words] is|was|equals|set to <value>`. Key names
+/// may be spelled with spaces (`api key`, `access token`).
+fn prose_regex() -> Regex {
+    let names = KEY_NAMES.replace(r"[_.\-]?", r"[_.\- ]?");
+    let pattern = format!(
+        r#"(?i-u)\b(?P<key>[a-z0-9_\-]{{0,30}}?(?:{names})[a-z0-9_\-]{{0,20}})(?P<gap>(?:[ \t]+[a-z0-9_.\-]{{1,30}}){{0,{PROSE_GAP_WORDS}}}?)[ \t]+(?:(?:is[ \t]+)?set[ \t]+to|is|was|equals)[ \t]+(?:"(?P<dq>[^"\n]+)"|'(?P<sq>[^'\n]+)'|`(?P<bq>[^`\n]+)`|(?P<bare>[^\s"'`<>]+))"#
+    );
+    RegexBuilder::new(&pattern)
+        .build()
+        .expect("built-in prose key/value regex compiles")
 }
 
 /// Builds the assignment regex for a key-name alternation.
@@ -138,6 +156,7 @@ impl KvDetector {
             )
             .build()
             .expect("cookie regex compiles"),
+            prose: prose_regex(),
         }
     }
 
@@ -147,6 +166,55 @@ impl KvDetector {
             self.detect_with(re, CUSTOM_KEY_ID, false, input, out);
         }
         self.detect_cookies(input, out);
+        self.detect_prose(input, out);
+    }
+
+    fn detect_prose(&self, input: &[u8], out: &mut Vec<Candidate>) {
+        for caps in self.prose.captures_iter(input) {
+            let key = caps.name("key").map_or(&b""[..], |m| m.as_bytes());
+            let gap = caps.name("gap").map_or(&b""[..], |m| m.as_bytes());
+            let key_lower = key.to_ascii_lowercase();
+            if is_non_secret_key(&key_lower) || is_non_secret_key(&gap.to_ascii_lowercase()) {
+                continue;
+            }
+            let (value, bare) = match (caps.name("dq"), caps.name("sq"), caps.name("bq")) {
+                (Some(m), _, _) | (_, Some(m), _) | (_, _, Some(m)) => (m, false),
+                _ => match caps.name("bare") {
+                    Some(m) => (m, true),
+                    None => continue,
+                },
+            };
+            let mut span = value.range();
+            if bare {
+                // End of sentence: `… is hunter2.` (a `!` may be part of it).
+                while span.len() > 1
+                    && matches!(input[span.end - 1], b'.' | b',' | b';' | b':' | b'?' | b')')
+                {
+                    span.end -= 1;
+                }
+            }
+            let v = &input[span.clone()];
+            // Prose about secrets (`the token is invalid`, `password is
+            // required`) uses plain words; real values rarely do.
+            if bare && is_word(v) {
+                continue;
+            }
+            if bare && looks_like_code(v, input.get(value.end()).copied()) {
+                continue;
+            }
+            if !plausible_value(v) {
+                continue;
+            }
+            out.push(Candidate {
+                detector: KV_ID,
+                category: Category::Secret,
+                severity: Severity::Medium,
+                confidence: value_confidence(v, bare),
+                layer: Layer::KeyValue,
+                span,
+                label: label_for_key(&key_lower).into(),
+            });
+        }
     }
 
     fn detect_with(
@@ -242,6 +310,16 @@ impl KvDetector {
             }
         }
     }
+}
+
+/// A plain word: letters only, cased like prose (`invalid`, `Required`,
+/// `NULL`). Mixed case inside (`kTzQwPaL`) is not a word.
+fn is_word(v: &[u8]) -> bool {
+    let Some((_, rest)) = v.split_first() else {
+        return false;
+    };
+    v.iter().all(u8::is_ascii_alphabetic)
+        && (rest.iter().all(u8::is_ascii_lowercase) || v.iter().all(u8::is_ascii_uppercase))
 }
 
 fn is_non_secret_key(key: &[u8]) -> bool {
@@ -456,6 +534,37 @@ mod tests {
         assert_eq!(v, ["abcd1234efgh", "Zz9Yy8Xx7", "31d4d96e407aad42"]);
         // The Cookie header itself is not taken as one big value.
         assert!(!values(s).iter().any(|v| v.contains('=')));
+    }
+
+    #[test]
+    fn prose() {
+        assert_eq!(
+            run("my password is FAKE-hunter2-x9."),
+            [("PASSWORD".into(), "FAKE-hunter2-x9".into())]
+        );
+        assert_eq!(values("The API key was \"k 12 34\""), ["k 12 34"]);
+        assert_eq!(
+            values("password for the staging db is Zq9-w8e7"),
+            ["Zq9-w8e7"]
+        );
+        assert_eq!(values("access token is set to `t0k-3n1`"), ["t0k-3n1"]);
+        assert_eq!(values("the secret is hunter2!"), ["hunter2!"]);
+        assert_eq!(values("my password is kTzQwPaLmXbR"), ["kTzQwPaLmXbR"]);
+        for s in [
+            "the token is invalid",
+            "The token is Expired",
+            "the token is NULL",
+            "password is required.",
+            "the secret is 42",
+            "token count is 1234",
+            "the password is stored in ${DB_PASSWORD}",
+            "the api key is <your-key>",
+            "password reset link is ab12cd34ef",
+            "the token is self.token",
+            "this is a secret is it not",
+        ] {
+            assert!(run(s).is_empty(), "{s:?} -> {:?}", run(s));
+        }
     }
 
     #[test]
