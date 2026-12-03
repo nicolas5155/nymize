@@ -34,6 +34,10 @@ in files mentioned with `@`, and in the output of every tool.
 - **A file read**: the file contains values that must never reach the model
   (for example a private key). Do not try to read it another way; ask the
   user for the specific non-secret information you need.
+- Never suggest that the user print a protected value into this session,
+  for example with `! cat FILE`: output of `!` commands is added to the
+  conversation as-is and may not be redacted. Suggest they look at it in
+  their own terminal instead.
 - **A shell command** (for example `env` or `cat .env`): the user is asked
   first. If they allow it, the output is redacted.
 - **A turn stopped by redact** ("tool output still contains …"): a value got

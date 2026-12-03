@@ -61,7 +61,10 @@ impl Env {
         let mut child = cmd.spawn().unwrap();
         let mut sin = child.stdin.take().unwrap();
         if let Some(s) = stdin {
-            sin.write_all(s.as_bytes()).unwrap();
+            // The command may exit before reading (usage errors).
+            if let Err(e) = sin.write_all(s.as_bytes()) {
+                assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+            }
         }
         drop(sin);
         let o = child.wait_with_output().unwrap();

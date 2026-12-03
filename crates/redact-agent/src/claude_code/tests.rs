@@ -461,8 +461,21 @@ fn read_prefixes_and_flattening() {
 
 #[test]
 fn failures_fail_closed() {
+    // Prompts: a JSON block that keeps the raw prompt out of the transcript.
     let (v, code) = failure(Event::UserPromptSubmit, None, "bad config");
-    assert_eq!((v, code), (None, 2));
+    let v = v.unwrap();
+    assert_eq!(code, 0);
+    assert_eq!(v["decision"], "block");
+    assert_eq!(v["hookSpecificOutput"]["suppressOriginalPrompt"], true);
+    assert!(
+        v["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("redact: bad config\n")
+    );
+    let (v, code) = failure(Event::UserPromptExpansion, None, "bad config");
+    assert_eq!((v.unwrap()["decision"].as_str(), code), (Some("block"), 0));
+    assert_eq!(failure(Event::PreToolUse, None, "bad config"), (None, 2));
     let payload = post(
         "Bash",
         json!({"stdout": "secret", "stderr": "", "isImage": false}),

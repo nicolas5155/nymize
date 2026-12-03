@@ -262,9 +262,32 @@ pub fn failure(event: Event, payload: Option<&Value>, message: &str) -> (Option<
                 None => (None, 2),
             }
         }
+        // Exit 2 also blocks, but Claude Code then keeps the raw prompt in
+        // the transcript ("Original prompt: …"); a JSON block can suppress it.
+        Event::UserPromptSubmit => (
+            Some(json!({
+                "decision": "block",
+                "reason": format!("{msg}\n{FAILURE_HINT}"),
+                "hookSpecificOutput": {
+                    "hookEventName": "UserPromptSubmit",
+                    "suppressOriginalPrompt": true,
+                }
+            })),
+            0,
+        ),
+        Event::UserPromptExpansion => (
+            Some(json!({
+                "decision": "block",
+                "reason": format!("{msg}\n{FAILURE_HINT}"),
+            })),
+            0,
+        ),
         _ => (None, 2),
     }
 }
+
+/// What to do about a hook failure (shown with the message).
+pub const FAILURE_HINT: &str = "redact could not check this. Fix the problem, or disable the redact plugin to continue without it.";
 
 /// sha256 hex of `text` (blocked-prompt records).
 pub(crate) fn sha256_hex(text: &[u8]) -> String {

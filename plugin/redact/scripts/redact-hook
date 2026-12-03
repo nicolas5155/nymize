@@ -18,14 +18,28 @@ or set its path with /plugin configure redact@redact."
 
 # Problem before redact could run: tell the user, then block or continue.
 problem() {
+    # For JSON output: drop characters that would need escaping.
+    msg=$(printf '%s' "$1" | tr -d '"\\\n\t')
     if [ "$mode" = open ]; then
         if [ "$event" = SessionStart ]; then
-            # Drop characters that would need JSON escaping.
-            msg=$(printf '%s' "$1" | tr -d '"\\\n\t')
             printf '{"systemMessage":"redact: %s. fail_mode is open: prompts and tool output are NOT redacted."}\n' "$msg"
         fi
         exit 0
     fi
+    case $event in
+        UserPromptSubmit)
+            # A JSON block, not exit 2: with exit 2 Claude Code keeps the
+            # raw prompt in the transcript.
+            printf '{"decision":"block","reason":"redact: %s. %s","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}\n' \
+                "$msg" "$(printf '%s' "$hint" | tr '\n' ' ')"
+            exit 0
+            ;;
+        UserPromptExpansion)
+            printf '{"decision":"block","reason":"redact: %s. %s"}\n' \
+                "$msg" "$(printf '%s' "$hint" | tr '\n' ' ')"
+            exit 0
+            ;;
+    esac
     printf 'redact: %s.\n%s\n' "$1" "$hint" >&2
     exit 2
 }

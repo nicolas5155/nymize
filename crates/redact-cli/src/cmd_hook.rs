@@ -64,8 +64,8 @@ fn fail(event: Event, payload: Option<&Value>, msg: &str) -> ExitCode {
     if code == 2 {
         let _ = writeln!(
             std::io::stderr().lock(),
-            "redact: {msg}\n(redact {event} hook; fix the problem, or disable the redact plugin \
-             to continue without it)"
+            "redact: {msg}\n({event} hook) {}",
+            cc::FAILURE_HINT
         );
     }
     match v {

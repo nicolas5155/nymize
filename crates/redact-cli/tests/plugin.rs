@@ -108,12 +108,26 @@ fn shim_runs_the_cli_and_fails_closed() {
 
     // Missing binary: blocks (exit 2) with an install hint.
     let gone = ("CLAUDE_PLUGIN_OPTION_REDACT_PATH", "/nonexistent/redact");
-    let o = shim(&e, "UserPromptSubmit", &[gone], "{}");
+    let o = shim(&e, "PreToolUse", &[gone], "{}");
     assert_eq!(o.code, 2);
     assert!(o.stderr.contains("not executable") && o.stderr.contains("cargo install"));
-    let o = shim(&e, "UserPromptSubmit", &[], "{}");
+    let o = shim(&e, "PreToolUse", &[], "{}");
     assert_eq!(o.code, 2);
     assert!(o.stderr.contains("redact CLI was not found"), "{o:?}");
+    // ... prompts with a JSON block that keeps the raw prompt out of the
+    // transcript (exit 2 would not).
+    for (event, suppress) in [("UserPromptSubmit", true), ("UserPromptExpansion", false)] {
+        let o = shim(&e, event, &[], "{}");
+        assert_eq!(o.code, 0, "{o:?}");
+        let v: Value = serde_json::from_str(&o.stdout).unwrap();
+        assert_eq!(v["decision"], "block");
+        let reason = v["reason"].as_str().unwrap();
+        assert!(reason.contains("not found") && reason.contains("cargo install"));
+        assert_eq!(
+            v["hookSpecificOutput"]["suppressOriginalPrompt"].as_bool(),
+            suppress.then_some(true)
+        );
+    }
 
     // fail_mode=open: continue, and say so at session start.
     let open = ("CLAUDE_PLUGIN_OPTION_FAIL_MODE", "open");

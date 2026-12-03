@@ -50,15 +50,19 @@ Run on 2026-12-03 with Claude Code 2.1.335, headless (`claude -p --plugin-dir pl
 - [x] `redact:allow ` + the same prompt: sent.
 - [x] `cat app.env` through Bash: `ask` (in `-p` mode there is no dialog, so it acts as a deny).
 
-To check in an interactive session (`claude --plugin-dir plugin/redact` in a scratch project with a fake `app.env`):
+Interactive session (`claude --plugin-dir plugin/redact`, Claude Code 2.1.335, scratch project with a fake `app.env` and a throwaway ed25519 key), 2026-12-03:
 
-- [ ] How `systemMessage` renders on a blocked prompt, an allowed prompt with a warning, PreToolUse and PostToolUse.
-- [ ] The `ask` dialog for `cat app.env`, with the redact reason and the `[plugin:redact]` label.
-- [ ] Recovering a blocked prompt with ↑ and resubmitting it with `redact:allow `.
+- [x] Blocked prompt: the message renders as written (masked finding, cleaned prompt, saved path, how to allow).
+- [x] ↑ and resubmitting with `redact:allow `: sent, with "prompt sent as written, at your request".
+- [x] Reading the private key: denied with the masked reason; the model did not try `cat`.
+- [x] Read and Bash `cat` of `app.env`: `DB_PASSWORD=<PASSWORD_1>`, with "replaced 1 value in … output (PASSWORD)".
+- [x] **History and transcript:** a prompt blocked with JSON `decision:block` + `suppressOriginalPrompt` is stored neither in `~/.claude/history.jsonl` nor in the transcript. A prompt resubmitted with `redact:allow ` is stored in both (it was sent).
+- [x] **Found and fixed:** "my password is …" was missed (the key/value layer only knew `=`/`:` forms; the entropy layer alone only warns at balanced). Prose forms are detected now.
+- [x] **Found and fixed:** when the CLI was missing, the shim blocked the prompt with exit 2, and Claude Code then kept the raw prompt in the transcript ("Original prompt: …"). Prompt-hook failures now block with JSON and `suppressOriginalPrompt`, in the shim and the CLI.
+- [ ] The `ask` dialog for `cat app.env`, with the redact reason and the `[plugin:redact]` label (the hook answers `ask`; the dialog itself was not confirmed).
 - [ ] The cleaned prompt on the clipboard (wl-copy / xclip) after the hook has exited.
-- [ ] Whether interactive mode writes blocked prompts to `~/.claude/history.jsonl`.
 - [ ] A slash command with a secret argument (UserPromptExpansion payload and block).
-- [ ] Reading a file with a (generated) private key: denied, and the model does not try `cat`.
+- [ ] Whether the output of `!` shell commands (run by the user) goes through the tool hooks. The model suggested `! cat id_test`; the skill now tells it not to.
 
 ## `redact setup claude-code`
 

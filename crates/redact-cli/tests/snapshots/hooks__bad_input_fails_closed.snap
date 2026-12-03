@@ -3,18 +3,17 @@ source: crates/redact-cli/tests/hooks.rs
 expression: s
 ---
 ### payload is not JSON
-exit: 2
+exit: 0
 --- stdout
+{"decision":"block","reason":"redact: hook payload is not JSON: expected ident at line 1 column 2\nredact could not check this. Fix the problem, or disable the redact plugin to continue without it.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}
 --- stderr
-redact: hook payload is not JSON: expected ident at line 1 column 2
-(redact UserPromptSubmit hook; fix the problem, or disable the redact plugin to continue without it)
 
 ### wrong event
 exit: 2
 --- stdout
 --- stderr
 redact: unexpected hook payload: hook_event_name is "UserPromptSubmit", but the hook was installed for PreToolUse
-(redact PreToolUse hook; fix the problem, or disable the redact plugin to continue without it)
+(PreToolUse hook) redact could not check this. Fix the problem, or disable the redact plugin to continue without it.
 
 ### unknown event
 exit: 2
@@ -25,8 +24,7 @@ error: invalid value 'Stop' for '<EVENT>': unknown Claude Code hook event "Stop"
 For more information, try '--help'.
 
 ### config error blocks the prompt
-exit: 2
+exit: 0
 --- stdout
+{"decision":"block","reason":"redact: .redact.toml:2:9: unknown variant `loud`, expected one of `relaxed`, `balanced`, `strict`\nredact could not check this. Fix the problem, or disable the redact plugin to continue without it.","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}
 --- stderr
-redact: .redact.toml:2:9: unknown variant `loud`, expected one of `relaxed`, `balanced`, `strict`
-(redact UserPromptSubmit hook; fix the problem, or disable the redact plugin to continue without it)
