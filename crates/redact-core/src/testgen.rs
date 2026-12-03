@@ -137,6 +137,55 @@ pub fn expand(template: &str, g: &mut Gen) -> Result<String, UnknownGenerator> {
     Ok(apply_encoders(&generated))
 }
 
+const OPEN: char = '⟦';
+const CLOSE: char = '⟧';
+
+/// One expected sensitive span in an instantiated corpus template.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expected {
+    pub rule: String,
+    pub span: std::ops::Range<usize>,
+}
+
+/// Expands generators in a corpus template, then strips `⟦rule-id:VALUE⟧`
+/// markers, recording where each value ended up.
+pub fn instantiate(template: &str, seed: u64) -> Result<(String, Vec<Expected>), String> {
+    let expanded = expand(template, &mut Gen::new(seed)).map_err(|e| e.to_string())?;
+    let mut text = String::with_capacity(expanded.len());
+    let mut expected = Vec::new();
+    let mut rest = expanded.as_str();
+    while let Some(open) = rest.find(OPEN) {
+        text.push_str(&rest[..open]);
+        let after = &rest[open + OPEN.len_utf8()..];
+        let colon = after
+            .find(':')
+            .ok_or_else(|| "marker without ':'".to_string())?;
+        let close = after
+            .find(CLOSE)
+            .ok_or_else(|| "unclosed marker".to_string())?;
+        if close < colon {
+            return Err("marker without rule id".into());
+        }
+        let rule = after[..colon].to_string();
+        let value = &after[colon + 1..close];
+        if value.contains(OPEN) {
+            return Err("nested markers are not supported".into());
+        }
+        let start = text.len();
+        text.push_str(value);
+        expected.push(Expected {
+            rule,
+            span: start..text.len(),
+        });
+        rest = &after[close + CLOSE.len_utf8()..];
+    }
+    if rest.contains(CLOSE) {
+        return Err("stray closing marker".into());
+    }
+    text.push_str(rest);
+    Ok((text, expected))
+}
+
 fn apply_encoders(text: &str) -> String {
     use base64::Engine as _;
     let mut out = String::with_capacity(text.len());
@@ -233,5 +282,23 @@ mod tests {
             e.to_string(),
             "unknown test generator \"nope\" in {{gen:…}}"
         );
+    }
+
+    #[test]
+    fn markers_become_spans() {
+        let (t, e) = instantiate("a ⟦x.y:K{{gen:digits3}}⟧ b ⟦z:Q⟧", 1).unwrap();
+        assert_eq!(e.len(), 2);
+        assert_eq!(&t[e[0].span.clone()][..1], "K");
+        assert_eq!(e[0].span.len(), 4);
+        assert_eq!(e[0].rule, "x.y");
+        assert_eq!(&t[e[1].span.clone()], "Q");
+        assert!(!t.contains('⟦'));
+    }
+
+    #[test]
+    fn bad_markers() {
+        assert!(instantiate("⟦x", 0).is_err());
+        assert!(instantiate("⟦x⟧", 0).is_err());
+        assert!(instantiate("a⟧", 0).is_err());
     }
 }

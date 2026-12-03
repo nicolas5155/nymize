@@ -206,6 +206,26 @@ pub fn load(dirs: &Dirs, opts: &LoadOptions) -> Result<Loaded, LoadError> {
 }
 
 impl Loaded {
+    /// `[vault] enabled` and `ttl` (seconds), last layer wins. Defaults: on, 7 days.
+    pub fn vault_settings(&self) -> (bool, u64) {
+        let mut enabled = true;
+        let mut ttl = redact_vault::DEFAULT_TTL_SECS;
+        for v in self.files.iter().filter_map(|f| f.config.vault.as_ref()) {
+            if let Some(e) = v.enabled {
+                enabled = e;
+            }
+            // Validated when the file was parsed.
+            if let Some(t) = v
+                .ttl
+                .as_deref()
+                .and_then(|t| redact_core::config::parse_duration(t).ok())
+            {
+                ttl = t;
+            }
+        }
+        (enabled, ttl)
+    }
+
     /// Engine options from all layers plus terms read from term files.
     pub fn engine_options(&self) -> Result<EngineOptions, ConfigError> {
         let mut o = EngineOptions::from_files(&self.files)?;

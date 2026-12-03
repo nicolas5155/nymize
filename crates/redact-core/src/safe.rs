@@ -73,7 +73,8 @@ pub struct SafeList {
 }
 
 /// Why a candidate was suppressed (for `redact explain`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SafeReason {
     Global,
     Rule,

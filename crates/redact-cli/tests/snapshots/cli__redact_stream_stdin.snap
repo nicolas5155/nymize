@@ -1,0 +1,21 @@
+---
+source: crates/redact-cli/tests/cli.rs
+expression: "e.run(&[\"--stream\", \"always\", \"-v\", \"--vault\", \"t\"], Some(&sample())).snap()"
+---
+exit: 0
+--- stdout
+From: <EMAIL_1>@<DOMAIN_1>
+Host 10.20.30.40 failed; retry from 93.184.68.7
+export GITHUB_TOKEN=<GITHUB_TOKEN_1>
+card <CARD_1> on file
+nothing else here
+--- stderr
+redact: vault key from [TMP]/data/vault.key (no OS keychain available)
+redact: packs: secrets, cloud, gitleaks, pii-common
+redact: vault: t
+redact: 5 finding(s): 3 redact, 2 warn; 3 replaced
+redact:   @6: redact medium/high pii.email jbkqu…net
+redact:   @46: warn   low/medium ip.v4 ••••(11) (kept)
+redact:   @77: warn   low/medium ip.v4 ••••(11) (kept)
+redact:   @109: redact high/high secrets.github-token ghp_n…mNc
+redact:   @155: redact high/high pii.credit-card 45…20

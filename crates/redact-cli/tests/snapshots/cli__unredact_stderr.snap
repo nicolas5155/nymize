@@ -1,0 +1,5 @@
+---
+source: crates/redact-cli/tests/cli.rs
+expression: u.stderr
+---
+redact: restored 6 placeholder(s)

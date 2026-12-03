@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod clipboard;
 pub mod dirs;
 pub mod fsutil;
 pub mod keys;

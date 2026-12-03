@@ -1,0 +1,52 @@
+---
+source: crates/redact-cli/tests/cli.rs
+expression: "e.run(&[\"explain\", \"--file\", \"doc.txt\"], None).snap()"
+---
+exit: 0
+--- stdout
+level: balanced (default)
+
+#1 1:7  pii.email  jbkqu…net
+   rule:       pii.email (defined at <builtin:pii-common>:6:6)
+   category:   email
+   layer:      known-format, keyword "@"
+   entropy:    4.31 bits/byte
+   decision:   severity medium × confidence high at level balanced → redact
+
+#2 2:6  ip.v4  ••••(11)
+   rule:       ip.v4 (defined at <builtin:pii-common>:57:6)
+   category:   ip
+   layer:      known-format, keyword "."
+   entropy:    2.30 bits/byte
+   decision:   severity low × confidence medium at level balanced → warn
+
+#3 2:37  ip.v4  ••••(11)
+   rule:       ip.v4 (defined at <builtin:pii-common>:57:6)
+   category:   ip
+   layer:      known-format, keyword "."
+   entropy:    2.85 bits/byte
+   decision:   severity low × confidence medium at level balanced → warn
+
+#4 3:21  secrets.github-token  ghp_n…mNc
+   rule:       secrets.github-token (defined at <builtin:secrets>:36:6)
+   category:   secret
+   layer:      known-format, keyword "ghp_"
+   entropy:    4.70 bits/byte
+   decision:   severity high × confidence high at level balanced → redact
+
+#5 4:6  pii.credit-card  45…20
+   rule:       pii.credit-card (defined at <builtin:pii-common>:19:6)
+   category:   credit_card
+   layer:      known-format
+   entropy:    2.78 bits/byte
+   validator:  luhn passed
+   decision:   severity high × confidence high at level balanced → redact
+
+not reported:
+   3:21  gitleaks.github-pat  ghp_n…mNc: superseded by secrets.github-token
+   3:21  gitleaks.generic-api-key  ghp_n…mNc: overlaps a stronger finding (secrets.github-token)
+   3:21  kv.secret-assignment  ghp_n…mNc: overlaps a stronger finding (secrets.github-token)
+   6:11  cloud.aws-access-key-id  AK…LE: on the rule's safe list
+   6:11  gitleaks.aws-access-token  AK…LE: on the rule's safe list
+   6:11  gitleaks.generic-api-key  AK…LE: on the rule's safe list
+--- stderr

@@ -1,0 +1,134 @@
+//! Reading inputs and writing outputs.
+
+use std::fs::File;
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+
+use crate::error::{CliError, Result};
+
+/// Documents up to this size are redacted whole; larger files stream.
+pub const WHOLE_DOC_MAX: u64 = 8 << 20;
+
+#[derive(Debug, Clone)]
+pub enum Input {
+    Stdin,
+    File(PathBuf),
+    Clipboard,
+}
+
+impl Input {
+    pub fn from_arg(file: Option<&Path>, clipboard: bool) -> Input {
+        match file {
+            _ if clipboard => Input::Clipboard,
+            Some(p) if p != Path::new("-") => Input::File(p.to_path_buf()),
+            _ => Input::Stdin,
+        }
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        match self {
+            Input::File(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// Name for messages.
+    pub fn name(&self) -> String {
+        match self {
+            Input::Stdin => "<stdin>".into(),
+            Input::File(p) => p.display().to_string(),
+            Input::Clipboard => "<clipboard>".into(),
+        }
+    }
+
+    /// Size if known up front (regular files).
+    pub fn size(&self) -> Result<Option<u64>> {
+        match self {
+            Input::File(p) => {
+                let m = std::fs::metadata(p).map_err(|e| CliError::io_on(p.display(), e))?;
+                if m.is_dir() {
+                    return Err(CliError::io(format!("{}: is a directory", p.display())));
+                }
+                Ok(Some(m.len()))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    pub fn read_all(&self) -> Result<Vec<u8>> {
+        match self {
+            Input::Stdin => {
+                let mut v = Vec::new();
+                std::io::stdin()
+                    .lock()
+                    .read_to_end(&mut v)
+                    .map_err(|e| CliError::io_on("stdin", e))?;
+                Ok(v)
+            }
+            Input::File(p) => {
+                self.size()?;
+                std::fs::read(p).map_err(|e| CliError::io_on(p.display(), e))
+            }
+            Input::Clipboard => Ok(redact_platform::clipboard::read()?),
+        }
+    }
+
+    pub fn reader(&self) -> Result<Box<dyn Read>> {
+        match self {
+            Input::Stdin => Ok(Box::new(std::io::stdin())),
+            Input::File(p) => {
+                self.size()?;
+                Ok(Box::new(
+                    File::open(p).map_err(|e| CliError::io_on(p.display(), e))?,
+                ))
+            }
+            Input::Clipboard => Ok(Box::new(std::io::Cursor::new(
+                redact_platform::clipboard::read()?,
+            ))),
+        }
+    }
+}
+
+/// Output target: stdout or a file.
+pub struct Output {
+    name: String,
+    w: Box<dyn Write>,
+}
+
+impl Output {
+    pub fn open(path: Option<&Path>) -> Result<Output> {
+        Ok(match path {
+            Some(p) if p != Path::new("-") => Output {
+                name: p.display().to_string(),
+                w: Box::new(File::create(p).map_err(|e| CliError::io_on(p.display(), e))?),
+            },
+            _ => Output {
+                name: "stdout".into(),
+                w: Box::new(std::io::stdout()),
+            },
+        })
+    }
+
+    pub fn write(&mut self, data: &[u8]) -> Result<()> {
+        self.w.write_all(data).map_err(|e| self.err(e))
+    }
+
+    pub fn flush(&mut self) -> Result<()> {
+        self.w.flush().map_err(|e| self.err(e))
+    }
+
+    fn err(&self, e: std::io::Error) -> CliError {
+        if e.kind() == ErrorKind::BrokenPipe {
+            CliError::broken_pipe()
+        } else {
+            CliError::io_on(&self.name, e)
+        }
+    }
+}
+
+impl CliError {
+    /// The reader went away (`redact … | head`): stop quietly.
+    pub fn broken_pipe() -> Self {
+        CliError::new(0, "")
+    }
+}

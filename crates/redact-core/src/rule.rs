@@ -234,6 +234,9 @@ pub struct Rule {
     /// Most newlines a match can contain (`None`: unbounded or large). Lets
     /// the engine scan only the lines around a keyword hit.
     pub max_lines: Option<usize>,
+    /// Where the rule was first defined, e.g. `<builtin:secrets>:42:1` or
+    /// `.redact.toml:3:6` (for `redact explain`).
+    pub defined_at: String,
     pub min_entropy: Option<f64>,
     pub validator: Validator,
     pub label: String,
@@ -269,6 +272,17 @@ impl Rule {
     /// All matches in `hay` that pass the entropy and validator checks.
     /// Does not apply the keyword pre-check or path filter.
     pub fn find_all(&self, hay: &[u8]) -> Vec<RuleMatch> {
+        self.find_all_traced(hay, None)
+    }
+
+    /// [`Rule::find_all`], also listing matches the entropy or validator
+    /// check rejected (secret span and reason) when `rejected` is given.
+    pub fn find_all_traced(
+        &self,
+        hay: &[u8],
+        mut rejected: Option<&mut Vec<(Range<usize>, crate::explain::Reason)>>,
+    ) -> Vec<RuleMatch> {
+        use crate::explain::Reason;
         let mut out = Vec::new();
         for caps in self.regex.get().captures_iter(hay) {
             let full = caps.get(0).map_or(0..0, |m| m.range());
@@ -284,13 +298,19 @@ impl Rule {
                 continue;
             }
             let value = &hay[secret.clone()];
-            if self
-                .min_entropy
-                .is_some_and(|min| shannon_entropy(value) < min)
-            {
-                continue;
+            if let Some(min) = self.min_entropy {
+                let entropy = shannon_entropy(value);
+                if entropy < min {
+                    if let Some(r) = rejected.as_deref_mut() {
+                        r.push((secret, Reason::LowEntropy { entropy, min }));
+                    }
+                    continue;
+                }
             }
             if !validate(self.validator, value) {
+                if let Some(r) = rejected.as_deref_mut() {
+                    r.push((secret, Reason::ValidatorFailed(self.validator)));
+                }
                 continue;
             }
             let confidence = if self.validator == Validator::None {
@@ -497,6 +517,10 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
         secret_group,
         keywords,
         max_lines,
+        defined_at: match m.def_loc.at {
+            Some((l, c)) => format!("{}:{l}:{c}", m.def_loc.origin),
+            None => m.def_loc.origin.clone(),
+        },
         min_entropy: m.min_entropy,
         validator: m.validator.unwrap_or_default(),
         label,

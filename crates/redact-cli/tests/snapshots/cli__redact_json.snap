@@ -1,0 +1,110 @@
+---
+source: crates/redact-cli/tests/cli.rs
+expression: "e.run(&[\"--json\", \"--vault\", \"t\", \"ticket.txt\"], None).snap()"
+---
+exit: 0
+--- stdout
+{
+  "version": 1,
+  "output": "From: <EMAIL_1>@<DOMAIN_1>\nHost 10.20.30.40 failed; retry from 93.184.68.7\nexport GITHUB_TOKEN=<GITHUB_TOKEN_1>\ncard <CARD_1> on file\nnothing else here\n",
+  "findings": [
+    {
+      "rule_id": "pii.email",
+      "source": {
+        "kind": "builtin",
+        "pack": "pii-common"
+      },
+      "category": "email",
+      "severity": "medium",
+      "confidence": "high",
+      "action": "redact",
+      "layer": "known-format",
+      "start": 6,
+      "end": 40,
+      "line": 1,
+      "col": 7,
+      "preview": "jbkqu…net",
+      "replacement": "<EMAIL_1>@<DOMAIN_1>"
+    },
+    {
+      "rule_id": "ip.v4",
+      "source": {
+        "kind": "builtin",
+        "pack": "pii-common"
+      },
+      "category": "ip",
+      "severity": "low",
+      "confidence": "medium",
+      "action": "warn",
+      "layer": "known-format",
+      "start": 46,
+      "end": 57,
+      "line": 2,
+      "col": 6,
+      "preview": "••••(11)"
+    },
+    {
+      "rule_id": "ip.v4",
+      "source": {
+        "kind": "builtin",
+        "pack": "pii-common"
+      },
+      "category": "ip",
+      "severity": "low",
+      "confidence": "medium",
+      "action": "warn",
+      "layer": "known-format",
+      "start": 77,
+      "end": 88,
+      "line": 2,
+      "col": 37,
+      "preview": "••••(11)"
+    },
+    {
+      "rule_id": "secrets.github-token",
+      "source": {
+        "kind": "builtin",
+        "pack": "secrets"
+      },
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "redact",
+      "layer": "known-format",
+      "start": 109,
+      "end": 149,
+      "line": 3,
+      "col": 21,
+      "preview": "ghp_n…mNc",
+      "replacement": "<GITHUB_TOKEN_1>"
+    },
+    {
+      "rule_id": "pii.credit-card",
+      "source": {
+        "kind": "builtin",
+        "pack": "pii-common"
+      },
+      "category": "credit_card",
+      "severity": "high",
+      "confidence": "high",
+      "action": "redact",
+      "layer": "known-format",
+      "start": 155,
+      "end": 171,
+      "line": 4,
+      "col": 6,
+      "preview": "45…20",
+      "replacement": "<CARD_1>"
+    }
+  ],
+  "summary": {
+    "findings": 5,
+    "replaced": 3,
+    "by_action": {
+      "warn": 2,
+      "redact": 3
+    }
+  },
+  "vault": "t"
+}
+--- stderr

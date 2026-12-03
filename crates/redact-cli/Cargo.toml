@@ -16,7 +16,14 @@ redact-rules = { path = "../redact-rules" }
 redact-vault = { path = "../redact-vault" }
 redact-platform = { path = "../redact-platform" }
 redact-agent = { path = "../redact-agent" }
+clap = { version = "4.6.10", features = ["derive", "env", "wrap_help"] }
+serde_json = "1.0.154"
+serde = { version = "1.0.229", features = ["derive"] }
 
 [[bin]]
 name = "redact"
 path = "src/main.rs"
+
+[dev-dependencies]
+insta = "1.49.0"
+tempfile = "3.27.0"

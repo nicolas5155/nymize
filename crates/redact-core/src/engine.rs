@@ -21,6 +21,7 @@ use crate::config::Formatter;
 use crate::detect::kv::{KvDetector, plausible_value};
 use crate::detect::terms::TermDetector;
 use crate::detect::{Candidate, encoded, entropy, pem};
+use crate::explain::{ExplainedFinding, Explanation, Reason, Suppressed};
 use crate::finding::{Finding, ValueHash};
 use crate::mask::mask;
 use crate::placeholder::{PlaceholderStore, render};
@@ -30,6 +31,7 @@ use crate::safe::{SafeList, is_documented_example};
 use crate::types::{
     Action, Client, Confidence, Format, Layer, Level, RuleId, RuleSource, Severity,
 };
+use crate::validate::shannon_entropy;
 
 /// Maximum decode depth (base64 inside base64 …).
 const MAX_DECODE_DEPTH: usize = 2;
@@ -118,6 +120,10 @@ pub struct Redacted {
     pub findings: Vec<Finding>,
     /// Strongest action among the findings (`Allow` if none).
     pub max_action: Action,
+    /// Replacement text per finding (same order as `findings`; `None` when
+    /// the finding was kept). Contains only placeholders and kept context
+    /// such as a public mail domain, never the value.
+    pub replacements: Vec<Option<String>>,
 }
 
 impl Redacted {
@@ -282,8 +288,8 @@ impl Engine {
     /// Scans `input` and returns resolved findings, sorted by position,
     /// with their action set by the effective level.
     pub fn scan(&self, input: &[u8], ctx: &ScanContext) -> Vec<Finding> {
-        let raw = self.detect(input, ctx, 0);
-        let mut findings = self.resolve(input, raw);
+        let raw = self.detect(input, ctx, 0, None);
+        let mut findings = self.resolve(input, raw, None);
         let (level, _) = self.level(ctx);
         for f in &mut findings {
             f.action = action(level, f.severity, f.confidence);
@@ -302,7 +308,12 @@ impl Engine {
         let findings = self.scan(input, ctx);
         let mut output = Vec::with_capacity(input.len());
         let mut last = 0;
-        for f in findings.iter().filter(|f| f.action.replaces()) {
+        let mut replacements = Vec::with_capacity(findings.len());
+        for f in &findings {
+            if !f.action.replaces() {
+                replacements.push(None);
+                continue;
+            }
             output.extend_from_slice(&input[last..f.span.start]);
             let formatter = match f.layer {
                 Layer::Decoded(_) => Formatter::Plain,
@@ -312,6 +323,7 @@ impl Engine {
             };
             let text = render(formatter, &f.label, &input[f.span.clone()], store);
             output.extend_from_slice(text.as_bytes());
+            replacements.push(Some(text));
             last = f.span.end;
         }
         output.extend_from_slice(&input[last..]);
@@ -324,6 +336,47 @@ impl Engine {
             output,
             findings,
             max_action,
+            replacements,
+        }
+    }
+
+    /// Like [`Engine::scan`], with the evidence for each finding and every
+    /// candidate that was dropped (for `redact explain`).
+    pub fn explain(&self, input: &[u8], ctx: &ScanContext) -> Explanation {
+        let mut dropped = Vec::new();
+        let raw = self.detect(input, ctx, 0, Some(&mut dropped));
+        let found = self.resolve(input, raw, Some(&mut dropped));
+        let (level, level_source) = self.level(ctx);
+        let lower = input.to_ascii_lowercase();
+        let findings = found
+            .into_iter()
+            .map(|mut f| {
+                f.action = action(level, f.severity, f.confidence);
+                let value = &input[f.span.clone()];
+                let rule = self.rule(&f.rule_id);
+                ExplainedFinding {
+                    defined_at: rule.map(|r| r.defined_at.clone()),
+                    keyword: rule.and_then(|r| {
+                        r.keywords
+                            .iter()
+                            .find(|k| memchr::memmem::find(&lower, k.as_bytes()).is_some())
+                            .cloned()
+                    }),
+                    entropy: (shannon_entropy(value) * 100.0).round() / 100.0,
+                    min_entropy: rule.and_then(|r| r.min_entropy),
+                    validator: rule
+                        .map(|r| r.validator)
+                        .filter(|v| *v != crate::config::Validator::None),
+                    finding: f,
+                }
+            })
+            .collect();
+        dropped.sort_by_key(|s| (s.span.start, s.span.end));
+        Explanation {
+            level,
+            level_source,
+            findings,
+            suppressed: dropped,
         }
     }
 
@@ -334,17 +387,51 @@ impl Engine {
     }
 
     /// Layers 1–4 on one buffer (recursing into decoded tokens).
-    fn detect(&self, input: &[u8], ctx: &ScanContext, depth: usize) -> Vec<Finding> {
+    fn detect(
+        &self,
+        input: &[u8],
+        ctx: &ScanContext,
+        depth: usize,
+        mut trace: Option<&mut Vec<Suppressed>>,
+    ) -> Vec<Finding> {
         let mut findings = Vec::new();
         for (i, windows) in self.candidate_rules(input) {
             let rule = &self.rules[i];
             if let (Some(filter), Some(path)) = (&rule.paths, &ctx.path)
                 && !filter.matches(path)
             {
+                if let Some(t) = trace.as_deref_mut() {
+                    for w in &windows {
+                        for m in rule.find_all(&input[w.clone()]) {
+                            let span = m.secret.start + w.start..m.secret.end + w.start;
+                            t.push(suppressed(
+                                input,
+                                &rule.id,
+                                Layer::KnownFormat,
+                                span,
+                                Reason::PathExcluded,
+                            ));
+                        }
+                    }
+                }
                 continue;
             }
             for w in windows {
-                for m in rule.find_all(&input[w.clone()]) {
+                let mut rejected = trace.is_some().then(Vec::new);
+                let matches = rule.find_all_traced(&input[w.clone()], rejected.as_mut());
+                if let (Some(t), Some(rej)) = (trace.as_deref_mut(), rejected) {
+                    for (span, reason) in rej {
+                        let span = span.start + w.start..span.end + w.start;
+                        t.push(suppressed(
+                            input,
+                            &rule.id,
+                            Layer::KnownFormat,
+                            span,
+                            reason,
+                        ));
+                    }
+                }
+                for m in matches {
                     findings.push(self.finding(
                         input,
                         rule.id.clone(),
@@ -370,7 +457,21 @@ impl Engine {
                 findings.push(self.candidate_finding(input, c));
             }
         }
-        findings.retain(|f| self.keep(input, f, ctx));
+        findings.retain(|f| match self.drop_reason(input, f, ctx) {
+            None => true,
+            Some(reason) => {
+                if let Some(t) = trace.as_deref_mut() {
+                    t.push(suppressed(
+                        input,
+                        &f.rule_id,
+                        f.layer,
+                        f.span.clone(),
+                        reason,
+                    ));
+                }
+                false
+            }
+        });
 
         // Decode-then-scan.
         if depth < MAX_DECODE_DEPTH {
@@ -381,7 +482,8 @@ impl Engine {
                 if covered {
                     continue;
                 }
-                let inner = self.resolve(&d.bytes, self.detect(&d.bytes, ctx, depth + 1));
+                let inner =
+                    self.resolve(&d.bytes, self.detect(&d.bytes, ctx, depth + 1, None), None);
                 let Some(best) = inner
                     .iter()
                     .filter(|f| f.severity >= Severity::Medium && f.layer != Layer::Entropy)
@@ -414,32 +516,37 @@ impl Engine {
             entropy::detect(input, &covered, &mut cands);
             for c in cands {
                 let f = self.candidate_finding(input, c);
-                if self.keep(input, &f, ctx) {
-                    findings.push(f);
+                match self.drop_reason(input, &f, ctx) {
+                    None => findings.push(f),
+                    Some(reason) => {
+                        if let Some(t) = trace.as_deref_mut() {
+                            t.push(suppressed(input, &f.rule_id, f.layer, f.span, reason));
+                        }
+                    }
                 }
             }
         }
         findings
     }
 
-    /// Safe list, placeholder-like values and documented examples.
-    fn keep(&self, input: &[u8], f: &Finding, ctx: &ScanContext) -> bool {
+    /// Why a candidate is dropped (safe list, placeholder-like value), or
+    /// `None` to keep it.
+    fn drop_reason(&self, input: &[u8], f: &Finding, ctx: &ScanContext) -> Option<Reason> {
         let value = &input[f.span.clone()];
-        if self
+        if let Some(which) = self
             .safe
             .check(f.rule_id.as_str(), value, ctx.path.as_deref())
-            .is_some()
         {
-            return false;
+            return Some(Reason::SafeListed { which });
         }
         // Placeholders and references are never secrets (terms are literal).
         if f.layer != Layer::Term
             && !matches!(f.layer, Layer::Decoded(_))
             && !plausible_value(value)
         {
-            return false;
+            return Some(Reason::NotAValue);
         }
-        true
+        None
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -533,7 +640,12 @@ impl Engine {
     /// overlapping findings merge into their union span, keeping the
     /// metadata of the highest-ranked one, so nothing leaks through a
     /// partial overlap.
-    fn resolve(&self, input: &[u8], mut findings: Vec<Finding>) -> Vec<Finding> {
+    fn resolve(
+        &self,
+        input: &[u8],
+        mut findings: Vec<Finding>,
+        mut trace: Option<&mut Vec<Suppressed>>,
+    ) -> Vec<Finding> {
         let overlaps =
             |a: &Finding, b: &Finding| a.span.start < b.span.end && b.span.start < a.span.end;
         findings.sort_by_key(|f| (f.span.start, std::cmp::Reverse(f.span.end)));
@@ -551,11 +663,37 @@ impl Engine {
                 if !overlaps(&findings[a], &findings[b]) {
                     continue;
                 }
-                if supersedes(&findings[a], &findings[b]) {
+                if supersedes(&findings[a], &findings[b]) && !superseded[b] {
                     superseded[b] = true;
+                    if let Some(t) = trace.as_deref_mut() {
+                        let (by, f) = (&findings[a], &findings[b]);
+                        let reason = Reason::Superseded {
+                            by: by.rule_id.clone(),
+                        };
+                        t.push(suppressed(
+                            input,
+                            &f.rule_id,
+                            f.layer,
+                            f.span.clone(),
+                            reason,
+                        ));
+                    }
                 }
-                if supersedes(&findings[b], &findings[a]) {
+                if supersedes(&findings[b], &findings[a]) && !superseded[a] {
                     superseded[a] = true;
+                    if let Some(t) = trace.as_deref_mut() {
+                        let (by, f) = (&findings[b], &findings[a]);
+                        let reason = Reason::Superseded {
+                            by: by.rule_id.clone(),
+                        };
+                        t.push(suppressed(
+                            input,
+                            &f.rule_id,
+                            f.layer,
+                            f.span.clone(),
+                            reason,
+                        ));
+                    }
                 }
             }
         }
@@ -569,16 +707,36 @@ impl Engine {
         let mut out: Vec<Finding> = Vec::with_capacity(findings.len());
         let mut group: Vec<Finding> = Vec::new();
         let mut group_end = 0;
-        let flush = |group: &mut Vec<Finding>, out: &mut Vec<Finding>| {
+        let flush = |group: &mut Vec<Finding>,
+                     out: &mut Vec<Finding>,
+                     trace: Option<&mut Vec<Suppressed>>| {
             if group.is_empty() {
                 return;
             }
             let start = group.iter().map(|f| f.span.start).min().unwrap_or(0);
             let end = group.iter().map(|f| f.span.end).max().unwrap_or(0);
-            let mut best = group
-                .drain(..)
-                .max_by_key(|f| self.rank(f))
+            let best_i = group
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, f)| self.rank(f))
+                .map(|(i, _)| i)
                 .expect("group is not empty");
+            let mut best = group.swap_remove(best_i);
+            if let Some(t) = trace {
+                for f in group.iter() {
+                    let reason = Reason::MergedInto {
+                        rule: best.rule_id.clone(),
+                    };
+                    t.push(suppressed(
+                        input,
+                        &f.rule_id,
+                        f.layer,
+                        f.span.clone(),
+                        reason,
+                    ));
+                }
+            }
+            group.clear();
             if best.span != (start..end) {
                 best.span = start..end;
                 best.preview = mask(&input[start..end]);
@@ -588,7 +746,7 @@ impl Engine {
         };
         for f in findings {
             if !group.is_empty() && f.span.start >= group_end {
-                flush(&mut group, &mut out);
+                flush(&mut group, &mut out, trace.as_deref_mut());
             }
             group_end = if group.is_empty() {
                 f.span.end
@@ -597,7 +755,7 @@ impl Engine {
             };
             group.push(f);
         }
-        flush(&mut group, &mut out);
+        flush(&mut group, &mut out, trace);
         out
     }
 
@@ -607,6 +765,22 @@ impl Engine {
             .expect("HMAC accepts any key length");
         mac.update(value);
         ValueHash(mac.finalize().into_bytes().into())
+    }
+}
+
+fn suppressed(
+    input: &[u8],
+    rule_id: &RuleId,
+    layer: Layer,
+    span: Range<usize>,
+    reason: Reason,
+) -> Suppressed {
+    Suppressed {
+        rule_id: rule_id.clone(),
+        layer,
+        preview: mask(&input[span.clone()]),
+        span,
+        reason,
     }
 }
 
@@ -801,6 +975,48 @@ pattern = '''cd[a-z0-9]{6}\b'''
         let e = Engine::with_options(compile_rules(&[f]).unwrap(), [0; 32], opts);
         let got = spans(&e, "tk_9abc tk_1abc DB_PASSWORD=${DB_PASSWORD}");
         assert_eq!(got, [("r".into(), "tk_1abc".into())]);
+    }
+
+    #[test]
+    fn explain_gives_evidence_and_drop_reasons() {
+        let e = overlap_engine();
+        let input = "key tk_0123456789abcdef end ab12cd34ef56";
+        let x = e.explain(input.as_bytes(), &ScanContext::default());
+        assert_eq!(x.findings.len(), 2);
+        let tok = &x.findings[0];
+        assert_eq!(tok.finding.rule_id.as_str(), "own.token");
+        assert_eq!(tok.keyword.as_deref(), Some("tk_"));
+        assert_eq!(tok.defined_at.as_deref(), Some("<builtin:t>:3:6"));
+        assert!(tok.entropy > 3.0);
+        let reasons: Vec<(&str, &Reason)> = x
+            .suppressed
+            .iter()
+            .map(|s| (s.rule_id.as_str(), &s.reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            [
+                (
+                    "other.token",
+                    &Reason::Superseded {
+                        by: RuleId::new("own.token")
+                    }
+                ),
+                (
+                    "low.word",
+                    &Reason::MergedInto {
+                        rule: RuleId::new("high.tail")
+                    }
+                ),
+            ]
+        );
+        // Explain never exposes raw values.
+        let json = serde_json::to_string(&x).unwrap();
+        assert!(!json.contains("0123456789abcdef") && !json.contains("ab12cd34"));
+        // Same findings as scan.
+        let scanned = e.scan(input.as_bytes(), &ScanContext::default());
+        let explained: Vec<Finding> = x.findings.into_iter().map(|f| f.finding).collect();
+        assert_eq!(scanned, explained);
     }
 
     #[test]

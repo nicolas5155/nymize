@@ -82,12 +82,11 @@ impl VaultHandle {
         };
         create_private_dir(&dir).map_err(io(&dir))?;
         let lock_path = dir.join(format!("{name}.lock"));
-        let lock = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&lock_path)
-            .map_err(io(&lock_path))?;
+        let mut opts = std::fs::OpenOptions::new();
+        opts.create(true).truncate(false).write(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        let lock = opts.open(&lock_path).map_err(io(&lock_path))?;
         lock.lock_exclusive().map_err(io(&lock_path))?;
         let path = dir.join(format!("{name}.vault"));
         let now = now();

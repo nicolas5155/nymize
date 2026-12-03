@@ -65,7 +65,8 @@ pub fn action(level: Level, severity: Severity, confidence: Confidence) -> Actio
 }
 
 /// Where the effective level came from (for `redact explain`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "from", content = "glob", rename_all = "snake_case")]
 pub enum LevelSource {
     Flag,
     Path(String),
