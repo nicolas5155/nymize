@@ -1,0 +1,15 @@
+---
+source: crates/nymize-cli/tests/cli.rs
+expression: "e.run(&[\"ticket.txt\"], None).snap()"
+---
+exit: 0
+--- stdout
+From: <EMAIL_1>@<DOMAIN_1>
+Host 10.20.30.40 failed; retry from 93.184.68.7
+export GITHUB_TOKEN=<GITHUB_TOKEN_1>
+card <CARD_1> on file
+nothing else here
+--- stderr
+nymize: 5 finding(s): 3 redact, 2 warn; 3 replaced
+nymize:   2:6: warn   low/medium ip.v4 ••••(11) (kept)
+nymize:   2:37: warn   low/medium ip.v4 ••••(11) (kept)

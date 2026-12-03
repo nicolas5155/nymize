@@ -1,0 +1,12 @@
+---
+source: crates/nymize-cli/tests/cli.rs
+expression: "e.run(&[\"--diff\", \"ticket.txt\"], None).snap()"
+---
+exit: 0
+--- stdout
+1:7: pii.email jbkqu…net → <EMAIL_1>@<DOMAIN_1>
+2:6: ip.v4 ••••(11) (kept: warn)
+2:37: ip.v4 ••••(11) (kept: warn)
+3:21: secrets.github-token ghp_n…mNc → <GITHUB_TOKEN_1>
+4:6: pii.credit-card 45…20 → <CARD_1>
+--- stderr

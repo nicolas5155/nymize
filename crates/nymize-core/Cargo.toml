@@ -1,0 +1,33 @@
+[package]
+name = "nymize-core"
+description = "Detection and redaction engine for nymize (WASM-compatible, no I/O)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aho-corasick = "1.1.5"
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+globset = { version = "0.4.22", default-features = false }
+hmac = "0.13.0"
+memchr = "2.8.3"
+regex = { version = "1.13.2", default-features = false, features = ["std", "perf", "unicode"] }
+regex-syntax = "0.8.12"
+schemars = { version = "1.2.3", optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+zeroize = "1.9.2"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
+
+[dev-dependencies]
+serde_json = "1.0.154"
+
+[features]
+schema = ["dep:schemars"]

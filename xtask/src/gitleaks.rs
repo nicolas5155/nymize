@@ -1,6 +1,6 @@
 //! `cargo xtask import-gitleaks [--check]`: converts the pinned gitleaks
 //! config (`third_party/gitleaks/gitleaks.toml`, MIT) into our rule format
-//! (`crates/redact-rules/packs/gitleaks.toml`) and writes an import report.
+//! (`crates/nymize-rules/packs/gitleaks.toml`) and writes an import report.
 //!
 //! Mapping:
 //! - `id` → `gitleaks.<id>`, `regex` → `pattern`, `entropy` → `min_entropy`
@@ -16,12 +16,12 @@
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
-use redact_core::{Origin, ParsedFile, compile_rules};
+use nymize_core::{Origin, ParsedFile, compile_rules};
 use serde::Deserialize;
 
 const SRC: &str = "third_party/gitleaks/gitleaks.toml";
 const VERSION: &str = "third_party/gitleaks/VERSION";
-const OUT: &str = "crates/redact-rules/packs/gitleaks.toml";
+const OUT: &str = "crates/nymize-rules/packs/gitleaks.toml";
 const REPORT: &str = "third_party/gitleaks/IMPORT_REPORT.md";
 
 #[derive(Debug, Deserialize)]

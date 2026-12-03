@@ -209,10 +209,10 @@ pub fn compare_gitleaks(args: &[String]) -> ExitCode {
     };
     let ours = evaluate(&engine, &cases);
 
-    let mut md = String::from("## redact vs gitleaks (same corpus)\n\n");
+    let mut md = String::from("## nymize vs gitleaks (same corpus)\n\n");
     md.push_str("| tool | expected | found | recall | precision | false positives |\n|---|---:|---:|---:|---:|---:|\n");
     md.push_str(&format!(
-        "| redact | {} | {} | {:.3} | {:.3} | {} |\n",
+        "| nymize | {} | {} | {:.3} | {:.3} | {} |\n",
         ours.expected, ours.found, ours.recall, ours.precision, ours.false_positives
     ));
     md.push_str(&format!(

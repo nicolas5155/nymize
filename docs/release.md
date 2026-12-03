@@ -1,41 +1,42 @@
 # Release checklist
 
 Milestone 1 ships as a git tag; users install with
-`cargo install --git … --tag vX.Y.Z redact-cli` and the plugin from the
+`cargo install --git … --tag vX.Y.Z nymize-cli` and the plugin from the
 repository's marketplace. Prebuilt binaries come later (see the end).
 
 ## Before the first public release
 
-- [ ] Choose the GitHub location and replace `OWNER` everywhere:
-      `grep -rn OWNER --exclude-dir=target --exclude-dir=.git .`
-      (`Cargo.toml` `repository`, `README.md`, `docs/claude-code.md`, the
-      install hint in `plugin/redact/scripts/redact-hook`).
-- [ ] Decide the crate name if publishing to crates.io (`redact` is
-      taken; the binary stays `redact`).
+- [x] GitHub location: `nicolas5155/nymize` (`Cargo.toml` `repository`,
+      `README.md`, `docs/claude-code.md`, the install hint in
+      `plugin/nymize/scripts/nymize-hook`).
+- [x] Name: `nymize`. The binary is `nymize`; the crates are `nymize-cli`,
+      `nymize-core`, `nymize-rules`, `nymize-vault`, `nymize-platform` and
+      `nymize-agent` (all free on crates.io on 2026-12-03). To publish,
+      also reserve `nymize` itself.
 - [ ] Enable GitHub secret scanning and push protection on the repository.
       The test corpus is generated, so nothing in it should trigger.
-- [ ] Set the `marketplace.json` `owner` and the `plugin.json` `author`.
+- [x] `marketplace.json` `owner` and `plugin.json` `author`: `nicolas5155`.
 
 ## Every release
 
 1. **Version.** Set the same `X.Y.Z` in:
    - `Cargo.toml` (`[workspace.package] version`)
-   - `plugin/redact/.claude-plugin/plugin.json` (`version`)
-   - `plugin/redact/scripts/redact-hook` (`want=X.Y`, the CLI versions the
+   - `plugin/nymize/.claude-plugin/plugin.json` (`version`)
+   - `plugin/nymize/scripts/nymize-hook` (`want=X.Y`, the CLI versions the
      plugin accepts)
 
-   `cargo test -p redact-cli --test plugin` fails if they disagree.
+   `cargo test -p nymize-cli --test plugin` fails if they disagree.
 2. **Gates** (all also run in CI):
    ```sh
    cargo fmt --all --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
-   cargo check -p redact-core -p redact-rules -p redact-vault --target wasm32-unknown-unknown
+   cargo check -p nymize-core -p nymize-rules -p nymize-vault --target wasm32-unknown-unknown
    cargo xtask gen-schema --check
    cargo xtask import-gitleaks --check
    cargo xtask eval --check --seeds 50
    cargo deny check
-   claude plugin validate --strict plugin/redact
+   claude plugin validate --strict plugin/nymize
    claude plugin validate --strict .
    ```
 3. **Nightly** job green on the release commit (1 GiB memory gate,
@@ -46,18 +47,18 @@ repository's marketplace. Prebuilt binaries come later (see the end).
    "Results"), update `testdata/hooks/` and `engines` in `plugin.json`.
 5. **Manual end-to-end check** in an interactive session with fake data
    (`docs/claude-code.md`, "End-to-end checks"): blocked prompt and
-   `redact:allow`, slash command block (no "Original prompt" echo), denied
+   `nymize:allow`, slash command block (no "Original prompt" echo), denied
    private-key read, `ask` for `cat app.env`, redacted Read and Bash
    output, nothing raw in the session transcript.
 6. **Docs.** README install lines point at the new tag; known gaps in
    `docs/threat-model.md` still match what was verified.
 7. **Changelog** in the GitHub release notes: detection changes (new or
    changed rules, eval numbers), behavior changes, known gaps.
-8. **Tag and push:** `git tag -s vX.Y.Z -m "redact X.Y.Z"`, then
+8. **Tag and push:** `git tag -s vX.Y.Z -m "nymize X.Y.Z"`, then
    `git push origin vX.Y.Z`.
 9. **Install check from the tag** on a clean machine or container:
-   `cargo install --git https://github.com/OWNER/redact --tag vX.Y.Z redact-cli`,
-   `/plugin marketplace add OWNER/redact`, `/plugin install redact@redact`,
+   `cargo install --git https://github.com/nicolas5155/nymize --tag vX.Y.Z nymize-cli`,
+   `/plugin marketplace add nicolas5155/nymize`, `/plugin install nymize@nymize`,
    one blocked prompt.
 
 ## Later: prebuilt releases
@@ -68,4 +69,4 @@ Not part of Milestone 1:
   shell installer.
 - Sign artifacts (Sigstore / GitHub artifact attestations) and publish
   SHA-256 checksums.
-- Let the plugin shim offer the installer when `redact` is missing.
+- Let the plugin shim offer the installer when `nymize` is missing.

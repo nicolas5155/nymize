@@ -26,4 +26,4 @@ Release build, process start to exit, 30 runs each, no OS keychain (key file):
 | UserPromptSubmit, 10 KB prompt, no findings | 38 ms | 52 ms | 60 ms |
 | PostToolUse, Bash output with 3 findings (vault write) | 53 ms | 62 ms | 60 ms |
 
-Most of this is start-up: loading the config and building the engine takes about 45 ms even for empty input (`redact --version` takes 4 ms). Caching the built rule set is part of the deferred performance work above.
+Most of this is start-up: loading the config and building the engine takes about 45 ms even for empty input (`nymize --version` takes 4 ms). Caching the built rule set is part of the deferred performance work above.

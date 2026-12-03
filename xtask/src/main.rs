@@ -1,7 +1,7 @@
 #![allow(clippy::print_stderr, clippy::print_stdout)] // xtask is a developer CLI
 //! Developer tasks. Run with `cargo xtask <task>`.
 //!
-//! - `gen-schema [--check]`: (re)generate `schema/redact-config.v1.json`
+//! - `gen-schema [--check]`: (re)generate `schema/nymize-config.v1.json`
 //! - `import-gitleaks [--check]`: regenerate the gitleaks pack from third_party/gitleaks
 //! - `gen-corpus [--seeds N] [--out DIR]`: write the expanded corpus to disk
 //! - `compare-gitleaks [--seeds N]`: score a gitleaks binary on the same corpus

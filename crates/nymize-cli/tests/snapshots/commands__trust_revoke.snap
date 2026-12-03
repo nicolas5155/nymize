@@ -1,0 +1,8 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+--- stderr
+.nymize.toml: no longer trusted; its weakening settings are ignored

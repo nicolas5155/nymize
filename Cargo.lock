@@ -491,6 +491,91 @@ dependencies = [
 ]
 
 [[package]]
+name = "nymize-agent"
+version = "0.1.0"
+dependencies = [
+ "nymize-core",
+ "nymize-rules",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "nymize-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "insta",
+ "nymize-agent",
+ "nymize-core",
+ "nymize-platform",
+ "nymize-rules",
+ "nymize-vault",
+ "regex",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml_edit",
+ "zeroize",
+]
+
+[[package]]
+name = "nymize-core"
+version = "0.1.0"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "globset",
+ "hmac",
+ "memchr",
+ "regex",
+ "regex-syntax",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "toml",
+ "zeroize",
+]
+
+[[package]]
+name = "nymize-platform"
+version = "0.1.0"
+dependencies = [
+ "fs4",
+ "getrandom 0.3.4",
+ "nymize-core",
+ "nymize-rules",
+ "nymize-vault",
+ "serde",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "zeroize",
+]
+
+[[package]]
+name = "nymize-rules"
+version = "0.1.0"
+dependencies = [
+ "nymize-core",
+ "proptest",
+]
+
+[[package]]
+name = "nymize-vault"
+version = "0.1.0"
+dependencies = [
+ "chacha20poly1305",
+ "nymize-core",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -588,91 +673,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60aa6af80be32871323012e02e6e65f8a7cc7890931ae421d217ad8fe0df2ccf"
 dependencies = [
  "rand_core",
-]
-
-[[package]]
-name = "redact-agent"
-version = "0.1.0"
-dependencies = [
- "redact-core",
- "redact-rules",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "redact-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "insta",
- "redact-agent",
- "redact-core",
- "redact-platform",
- "redact-rules",
- "redact-vault",
- "regex",
- "rpassword",
- "serde",
- "serde_json",
- "tempfile",
- "toml_edit",
- "zeroize",
-]
-
-[[package]]
-name = "redact-core"
-version = "0.1.0"
-dependencies = [
- "aho-corasick",
- "base64",
- "globset",
- "hmac",
- "memchr",
- "regex",
- "regex-syntax",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "thiserror",
- "toml",
- "zeroize",
-]
-
-[[package]]
-name = "redact-platform"
-version = "0.1.0"
-dependencies = [
- "fs4",
- "getrandom 0.3.4",
- "redact-core",
- "redact-rules",
- "redact-vault",
- "serde",
- "sha2",
- "tempfile",
- "thiserror",
- "toml",
- "zeroize",
-]
-
-[[package]]
-name = "redact-rules"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "redact-core",
-]
-
-[[package]]
-name = "redact-vault"
-version = "0.1.0"
-dependencies = [
- "chacha20poly1305",
- "redact-core",
- "thiserror",
- "zeroize",
 ]
 
 [[package]]
@@ -1140,8 +1140,8 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "aho-corasick",
- "redact-core",
- "redact-rules",
+ "nymize-core",
+ "nymize-rules",
  "regex",
  "schemars",
  "serde",

@@ -1,0 +1,14 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+.nymize.toml: not trusted
+settings that weaken protection:
+  - disables rule "pii.email"
+  - lowers level to relaxed (from balanced)
+--- stderr
+Apply these settings? Anyone who can change .nymize.toml could otherwise use it to
+switch off detection; trust lasts until the file changes. [y/N]: 
+cancelled; nothing changed

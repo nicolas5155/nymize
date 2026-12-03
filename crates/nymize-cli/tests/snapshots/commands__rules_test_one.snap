@@ -1,0 +1,8 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: o.snap()
+---
+exit: 0
+--- stdout
+1 rule, 5 test cases: all passed
+--- stderr

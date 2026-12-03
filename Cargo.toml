@@ -7,7 +7,7 @@ default-members = ["crates/*"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/OWNER/redact"
+repository = "https://github.com/nicolas5155/nymize"
 rust-version = "1.88"
 
 [workspace.lints.rust]

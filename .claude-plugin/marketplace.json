@@ -1,14 +1,14 @@
 {
-  "name": "redact",
-  "description": "redact: local redaction of secrets and personal data for Claude Code",
+  "name": "nymize",
+  "description": "nymize: local redaction of secrets and personal data for Claude Code",
   "owner": {
-    "name": "redact contributors"
+    "name": "nicolas5155"
   },
   "plugins": [
     {
-      "name": "redact",
-      "source": "./plugin/redact",
-      "description": "Replaces secrets and personal data with placeholders before Claude sees them. Needs the redact CLI."
+      "name": "nymize",
+      "source": "./plugin/nymize",
+      "description": "Replaces secrets and personal data with placeholders before Claude sees them. Needs the nymize CLI."
     }
   ]
 }

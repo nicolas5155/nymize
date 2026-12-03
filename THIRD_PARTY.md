@@ -2,7 +2,7 @@
 
 ## gitleaks rules
 
-`crates/redact-rules/packs/gitleaks.toml` is generated from the gitleaks default
+`crates/nymize-rules/packs/gitleaks.toml` is generated from the gitleaks default
 configuration (`third_party/gitleaks/gitleaks.toml`, version pinned in
 `third_party/gitleaks/VERSION`) by `cargo xtask import-gitleaks`.
 What was imported, changed or skipped is listed in `third_party/gitleaks/IMPORT_REPORT.md`.

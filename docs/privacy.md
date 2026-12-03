@@ -2,7 +2,7 @@
 
 ## Summary
 
-- `redact` runs entirely on your machine. It makes **no network calls**
+- `nymize` runs entirely on your machine. It makes **no network calls**
   and sends **no telemetry**. The Claude Code plugin declares no network
   hosts.
 - It never prints, logs or stores a raw value it found, except in the
@@ -16,13 +16,13 @@ GDPR Art. 4(5) defines pseudonymization as processing personal data so it
 "can no longer be attributed to a specific data subject without the use
 of additional information, provided that such additional information is
 kept separately and is subject to technical and organisational measures".
-That is what `redact` does when the vault is on: `<EMAIL_1>` cannot be
+That is what `nymize` does when the vault is on: `<EMAIL_1>` cannot be
 traced back without the vault and its key, which stay on your machine.
 
 Pseudonymized data **is still personal data** under the GDPR
 (Recital 26). Redacted text sent to an AI provider may still be personal
 data, for example because of context (a role, a rare event, a
-combination of details) or because a value was not detected. `redact`
+combination of details) or because a value was not detected. `nymize`
 lowers the risk of sending personal data; it does not make text
 anonymous, and it does not replace a legal basis or a data processing
 agreement with the provider.
@@ -36,29 +36,29 @@ itself reveal that two places refer to the same thing.
 
 | What | Where | Protection |
 |---|---|---|
-| Vault: placeholder → original value, created and last-used time | `~/.local/share/redact/vaults/<id>.vault`; `<id>` is the first 32 hex characters of SHA-256 of the project's canonical path, or `global` | XChaCha20-Poly1305 with a random 256-bit key; header authenticated; file mode 0600; written atomically under an exclusive lock |
-| Vault key | OS keychain via Secret Service (`secret-tool`, service `redact`, account `vault-key-v1`); if none is available, `~/.local/share/redact/vault.key` | Key file mode 0600; `redact` warns when the file is used |
-| Expiry | Entries unused for longer than the TTL (default 7 days) are removed when the vault is opened; an empty vault file is deleted | `redact vault clear` deletes a vault at once |
-| Trust store | `~/.local/share/redact/trust.toml` | Paths and SHA-256 of trusted `.redact.toml` files; no values |
+| Vault: placeholder → original value, created and last-used time | `~/.local/share/nymize/vaults/<id>.vault`; `<id>` is the first 32 hex characters of SHA-256 of the project's canonical path, or `global` | XChaCha20-Poly1305 with a random 256-bit key; header authenticated; file mode 0600; written atomically under an exclusive lock |
+| Vault key | OS keychain via Secret Service (`secret-tool`, service `nymize`, account `vault-key-v1`); if none is available, `~/.local/share/nymize/vault.key` | Key file mode 0600; `nymize` warns when the file is used |
+| Expiry | Entries unused for longer than the TTL (default 7 days) are removed when the vault is opened; an empty vault file is deleted | `nymize vault clear` deletes a vault at once |
+| Trust store | `~/.local/share/nymize/trust.toml` | Paths and SHA-256 of trusted `.nymize.toml` files; no values |
 | Safe list | `[safe] hashes` in your config | `sha256:<hex>` of a value: not reversible in general, but a short or guessable value can be found by trying candidates |
-| Claude Code: blocked prompts | `~/.local/share/redact/claude-code/pending.json` | SHA-256 of the prompt, time and action; at most 20 entries, 10 minutes; mode 0600 |
+| Claude Code: blocked prompts | `~/.local/share/nymize/claude-code/pending.json` | SHA-256 of the prompt, time and action; at most 20 entries, 10 minutes; mode 0600 |
 | Claude Code: cleaned prompt | `$CLAUDE_PLUGIN_DATA/cleaned-prompt.txt` | Only the cleaned text (placeholders); overwritten by the next block; mode 0600 |
 
-Raw values exist unencrypted only in the memory of a running `redact`
+Raw values exist unencrypted only in the memory of a running `nymize`
 process. The key and the buffers used to encrypt and decrypt the vault
 are zeroed after use; other copies in memory are not guaranteed to be.
 
-`REDACT_DATA_DIR` and `REDACT_CONFIG_DIR` move all of this.
+`NYMIZE_DATA_DIR` and `NYMIZE_CONFIG_DIR` move all of this.
 
-## What `redact` does not control
+## What `nymize` does not control
 
-- **Text you send without redact.** Only what passes through `redact` (the
+- **Text you send without nymize.** Only what passes through `nymize` (the
   CLI, or the Claude Code hooks) is cleaned.
 - **Claude Code's own records.** Claude Code keeps its own transcripts
-  and prompt history (`~/.claude/`). A prompt that redact blocks is kept
+  and prompt history (`~/.claude/`). A prompt that nymize blocks is kept
   out of both, but a slash command with a secret argument is written to
   history before the hook runs, and a prompt you resend with
-  `redact:allow ` is stored as sent. See [claude-code.md](claude-code.md).
+  `nymize:allow ` is stored as sent. See [claude-code.md](claude-code.md).
 - **Missed values.** Detection is pattern-based; see
   [threat-model.md](threat-model.md).
 - **Your clipboard.** The Claude Code plugin copies cleaned prompts (with

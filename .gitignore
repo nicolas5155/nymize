@@ -3,4 +3,4 @@
 *.vault
 *.key
 /testdata/generated/
-.redact.local.toml
+.nymize.local.toml

@@ -5,8 +5,8 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use redact_core::testgen::{Gen, expand};
-use redact_core::{MemoryStore, ScanContext, StreamRedactor};
+use nymize_core::testgen::{Gen, expand};
+use nymize_core::{MemoryStore, ScanContext, StreamRedactor};
 
 const TYPICAL: &[&str] = &[
     "2026-12-02T10:{{gen:digits2}}:{{gen:digits2}}Z INFO  http: GET /api/v1/items/{{gen:digits5}} 200 {{gen:digits2}}ms ua=\"Mozilla/5.0 (X11; Linux x86_64)\"",
@@ -99,7 +99,7 @@ pub fn run(args: &[String]) -> ExitCode {
 /// streamer alone (a real store grows with the number of unique values).
 struct NullStore;
 
-impl redact_core::PlaceholderStore for NullStore {
+impl nymize_core::PlaceholderStore for NullStore {
     fn get_or_assign(&mut self, label: &str, _: &[u8]) -> String {
         format!("<{label}_1>")
     }
@@ -174,7 +174,7 @@ fn rss(mb: usize, max_mib: Option<u64>) -> ExitCode {
 
 /// `cargo xtask bench-stream --layers`: time per detection layer.
 pub fn layers(mb: usize, every: usize) {
-    use redact_core::detect::{Candidate, encoded, entropy, kv::KvDetector, pem};
+    use nymize_core::detect::{Candidate, encoded, entropy, kv::KvDetector, pem};
     let engine = crate::eval::build_engine().expect("engine");
     let input = generate(mb, every, 1);
     let chunks: Vec<&[u8]> = input.chunks(256 << 10).collect();
@@ -214,7 +214,7 @@ pub fn layers(mb: usize, every: usize) {
             println!("    no-keyword rule {:<40} {s:.3}s", r.id.as_str());
         }
     }
-    let mut costs: Vec<(f64, &redact_core::Rule, usize)> = engine
+    let mut costs: Vec<(f64, &nymize_core::Rule, usize)> = engine
         .rules()
         .iter()
         .map(|r| {

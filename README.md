@@ -1,19 +1,19 @@
-# redact
+# nymize
 
-Local-first redaction for AI tools. `redact` finds secrets, personal data
+Local-first redaction for AI tools. `nymize` finds secrets, personal data
 and internal terms in text and logs, and replaces them with placeholders
 such as `<PASSWORD_1>` **before** the text reaches an AI tool. Everything
 runs on your machine: no telemetry, no network calls.
 
 ```console
-$ redact app.log
+$ nymize app.log
 2026-12-02 ERROR db: connect failed password=<PASSWORD_1> host=10.0.1.23
 2026-12-02 DEBUG auth: Authorization: Bearer <AUTH_1>
-redact: 3 finding(s): 2 redact, 1 warn; 2 replaced
-redact:   1:68: warn   low/medium ip.v4 ••••(9) (kept)
+nymize: 3 finding(s): 2 redact, 1 warn; 2 replaced
+nymize:   1:68: warn   low/medium ip.v4 ••••(9) (kept)
 ```
 
-Placeholders are stored in an encrypted local vault, so `redact unredact`
+Placeholders are stored in an encrypted local vault, so `nymize unredact`
 can restore the original values in a reply. That makes reversible
 redaction **pseudonymization, not anonymization** (GDPR Art. 4(5)): see
 [docs/privacy.md](docs/privacy.md).
@@ -49,31 +49,31 @@ see [docs/config.md](docs/config.md#levels-and-actions).
 Needs Rust 1.88 or newer (`rustup` from <https://rustup.rs>).
 
 ```sh
-cargo install --git https://github.com/OWNER/redact redact-cli
-redact --version
+cargo install --git https://github.com/nicolas5155/nymize nymize-cli
+nymize --version
 ```
 
-The binary is `redact`, in `~/.cargo/bin`. Prebuilt, signed releases are
+The binary is `nymize`, in `~/.cargo/bin`. Prebuilt, signed releases are
 planned after Milestone 1.
 
 Optional:
 - `secret-tool` (package `libsecret-tools`) to keep the vault key in the
-  OS keychain. Without it, the key is a 0600 file and `redact` says so.
+  OS keychain. Without it, the key is a 0600 file and `nymize` says so.
 - `wl-clipboard` (Wayland) or `xclip` / `xsel` (X11) for `--clipboard`.
 
 ## Quick start
 
 ```sh
-redact app.log > app.clean.log       # cleaned copy; masked summary on stderr
-kubectl logs pod/api | redact        # stdin, streamed line by line
-redact --diff config.yaml            # what would change (masked preview → placeholder)
-redact scan *.log                    # findings only; exit 1 if any would be replaced
-redact --clipboard                   # clean the clipboard in place
-redact unredact reply.txt            # put the original values back
-redact explain --file app.log        # why each value was (or was not) reported
+nymize app.log > app.clean.log       # cleaned copy; masked summary on stderr
+kubectl logs pod/api | nymize        # stdin, streamed line by line
+nymize --diff config.yaml            # what would change (masked preview → placeholder)
+nymize scan *.log                    # findings only; exit 1 if any would be replaced
+nymize --clipboard                   # clean the clipboard in place
+nymize unredact reply.txt            # put the original values back
+nymize explain --file app.log        # why each value was (or was not) reported
 ```
 
-`redact` never prints a raw value it found: summaries, `--diff`,
+`nymize` never prints a raw value it found: summaries, `--diff`,
 `explain`, `--json` and errors show masked previews such as `sk-pr…4bc`.
 
 Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage error,
@@ -82,46 +82,46 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage error,
 ### Configuration
 
 ```sh
-redact config show                   # effective settings and where each comes from
-redact rules add                     # create a rule for your own token format
-redact rules test                    # run the inline tests of every rule
+nymize config show                   # effective settings and where each comes from
+nymize rules add                     # create a rule for your own token format
+nymize rules test                    # run the inline tests of every rule
 ```
 
-Settings live in `~/.config/redact/config.toml` (yours) and
-`.redact.toml` (per project, can be committed). A project file can add
+Settings live in `~/.config/nymize/config.toml` (yours) and
+`.nymize.toml` (per project, can be committed). A project file can add
 rules and make things stricter. Anything that weakens protection (safe
 lists, disabled rules, lower levels) only applies after you run
-`redact trust`, and again after every change to the file.
+`nymize trust`, and again after every change to the file.
 Reference: [docs/config.md](docs/config.md).
 
 ## Claude Code plugin
 
-The plugin runs `redact` from Claude Code hooks:
+The plugin runs `nymize` from Claude Code hooks:
 
 - **Prompts** with sensitive values are blocked. You get the cleaned
-  prompt to paste, or resubmit the original with `redact:allow ` in front.
+  prompt to paste, or resubmit the original with `nymize:allow ` in front.
   Files mentioned with `@` are checked too.
 - **Reads** of files that must never reach the model (private keys) are
   denied; risky shell commands (`env`, `cat .env`) ask first.
 - **Tool output** (Bash, Read, Grep, MCP tools, …) is cleaned before
   Claude sees it; a final check stops the turn if a value got through.
-- If `redact` is missing or fails, prompts and tool calls are blocked
+- If `nymize` is missing or fails, prompts and tool calls are blocked
   (`fail_mode = closed`, the default).
 
 Install the CLI first (above), then in Claude Code:
 
 ```
-/plugin marketplace add OWNER/redact
-/plugin install redact@redact
+/plugin marketplace add nicolas5155/nymize
+/plugin install nymize@nymize
 ```
 
 Plugins cannot ship permission rules, so also run
-`redact setup claude-code` to add deny rules for secret files
+`nymize setup claude-code` to add deny rules for secret files
 (`.env`, keys, `~/.aws/credentials`, …) to your Claude Code settings.
 
 Details, verified behavior and known gaps: [docs/claude-code.md](docs/claude-code.md).
 
-## What redact does not protect against
+## What nymize does not protect against
 
 Read [docs/threat-model.md](docs/threat-model.md). In short: detection is
 pattern-based and will miss some values; a blocked prompt may still be in
@@ -145,7 +145,7 @@ cargo xtask eval            # detection precision/recall on the generated corpus
 cargo xtask bench-stream    # throughput (run with --release)
 ```
 
-The core crates (`redact-core`, `redact-rules`, `redact-vault`) build for
+The core crates (`nymize-core`, `nymize-rules`, `nymize-vault`) build for
 `wasm32-unknown-unknown` and must not touch the file system or OS. Test
 data contains no real or secret-shaped values: the corpus is generated
 from templates (`testdata/templates`).

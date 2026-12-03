@@ -1,8 +1,0 @@
----
-source: crates/redact-cli/tests/commands.rs
-expression: o.snap()
----
-exit: 0
---- stdout
---- stderr
-.redact.toml: no longer trusted; its weakening settings are ignored

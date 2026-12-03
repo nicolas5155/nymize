@@ -1,0 +1,33 @@
+---
+source: crates/nymize-cli/tests/hooks.rs
+expression: s
+---
+### default
+exit: 0
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "This session uses nymize: sensitive values in prompts and tool output are replaced with placeholders such as <EMAIL_1>, <PASSWORD_2> or <AWS_KEY_1> before you see them. Treat each placeholder as an opaque value: copy it exactly as written when you need to refer to it, and never guess, invent or reconstruct the original value. The same value always gets the same placeholder within this project."
+  },
+  "systemMessage": "nymize: the vault key is kept in [TMP]/data/vault.key because no OS keychain is available"
+}
+
+### untrusted project settings
+exit: 0
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "This session uses nymize: sensitive values in prompts and tool output are replaced with placeholders such as <EMAIL_1>, <PASSWORD_2> or <AWS_KEY_1> before you see them. Treat each placeholder as an opaque value: copy it exactly as written when you need to refer to it, and never guess, invent or reconstruct the original value. The same value always gets the same placeholder within this project."
+  },
+  "systemMessage": "nymize: the vault key is kept in [TMP]/data/vault.key because no OS keychain is available\nnymize: .nymize.toml has 1 setting that weakens protection; ignored until you run `nymize trust`"
+}
+
+### config error
+exit: 0
+{
+  "systemMessage": "nymize: .nymize.toml:2:9: unknown variant `loud`, expected one of `relaxed`, `balanced`, `strict`\nUntil this is fixed, nymize blocks prompts and withholds tool output.",
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "This session uses nymize: sensitive values in prompts and tool output are replaced with placeholders such as <EMAIL_1>, <PASSWORD_2> or <AWS_KEY_1> before you see them. Treat each placeholder as an opaque value: copy it exactly as written when you need to refer to it, and never guess, invent or reconstruct the original value. The same value always gets the same placeholder within this project."
+  }
+}

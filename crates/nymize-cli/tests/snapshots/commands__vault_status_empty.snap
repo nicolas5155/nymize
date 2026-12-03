@@ -1,0 +1,12 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: "snap(e.run(&[\"vault\", \"status\"], None))"
+---
+exit: 0
+--- stdout
+vault:    [PROJECT] (this project's vault)
+file:     [TMP]/data/vaults/[PROJECT].vault
+entries:  0 (no vault file yet)
+ttl:      7d since last use
+other vaults: 0
+--- stderr

@@ -1,0 +1,69 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: j.stdout
+---
+{
+  "version": 1,
+  "files": [
+    {
+      "kind": "user",
+      "path": "[TMP]/cfg/config.toml"
+    },
+    {
+      "kind": "project",
+      "path": ".nymize.toml",
+      "trusted": false,
+      "ignored": [
+        "disables rule \"pii.email\"",
+        "adds 1 [safe] entry",
+        "lowers level to relaxed (from balanced)"
+      ]
+    }
+  ],
+  "packs": {
+    "value": "secrets, cloud, gitleaks, pii-common",
+    "from": null
+  },
+  "level": {
+    "value": "balanced",
+    "from": null
+  },
+  "level_cli": null,
+  "level_agent": {
+    "value": "strict",
+    "from": "[TMP]/cfg/config.toml"
+  },
+  "level_paths": [
+    {
+      "glob": "**/*.log",
+      "level": "strict",
+      "from": ".nymize.toml"
+    }
+  ],
+  "vault_enabled": {
+    "value": true,
+    "from": null
+  },
+  "vault_ttl": {
+    "value": "2d",
+    "from": "[TMP]/cfg/config.toml"
+  },
+  "rules": {
+    "total": 245,
+    "builtin": 245,
+    "user": 0,
+    "project": 0,
+    "disabled": []
+  },
+  "terms": 1,
+  "term_files": 0,
+  "keys": [
+    "x-internal-auth"
+  ],
+  "safe": {
+    "hashes": 0,
+    "regexes": 0,
+    "paths": 0,
+    "rule_entries": 0
+  }
+}

@@ -1,20 +1,20 @@
 # Threat model
 
-## What redact is for
+## What nymize is for
 
 **Goal:** stop sensitive values (secrets, personal data, internal terms)
 from reaching an AI provider **by accident**, when you paste text, logs or
 files into an AI tool, or when an agent reads them on your behalf.
 
 **Assumptions:**
-- You and your machine are trusted. `redact` protects your data from
+- You and your machine are trusted. `nymize` protects your data from
   being sent out, not from you, from other local users, or from malware.
 - The AI tool and its provider are not trusted with raw values.
 - The model is not adversarial, but it is persistent: when one way to read
   a file is blocked, it tries another (verified: a denied Read was
   followed by `cat` through Bash).
-- Repositories you clone are not fully trusted: their `.redact.toml` can
-  add rules, but cannot weaken protection without `redact trust`.
+- Repositories you clone are not fully trusted: their `.nymize.toml` can
+  add rules, but cannot weaken protection without `nymize trust`.
 
 **Not a goal:** stopping a determined insider, a compromised machine, or
 a malicious agent that tries to get data out on purpose.
@@ -23,15 +23,15 @@ a malicious agent that tries to get data out on purpose.
 
 | Path to the provider | Protection |
 |---|---|
-| Text you clean with `redact` (files, stdin, clipboard) | Detected values replaced before you paste the output. |
+| Text you clean with `nymize` (files, stdin, clipboard) | Detected values replaced before you paste the output. |
 | Claude Code prompts | Blocked when they contain values at the redact level or above; you choose to send the cleaned copy or the original. |
 | Files mentioned with `@` in a prompt | Scanned with the prompt (they skip the tool hooks). |
 | Claude Code tool output (Bash, Read, Grep, WebFetch, MCP, …, also in subagents) | Rewritten before the model sees it; the transcript keeps only the rewritten version. |
 | Reads of files with critical values (private keys) | Denied before the read. |
 | Risky commands (`env`, `printenv`, `cat .env`, `kubectl get secret`, `aws configure export-credentials`, …) | Ask first (deny at strict); output is redacted anyway. |
 | A rewrite that Claude Code silently ignores (wrong output shape) | The PostToolBatch check sees the raw value and stops the turn before the next model call. |
-| A missing or failing `redact` | Prompts and tool calls are blocked; tool output is withheld (`fail_mode = closed`, the default). |
-| A project file that tries to weaken protection | Ignored until `redact trust`; asked again after every change. |
+| A missing or failing `nymize` | Prompts and tool calls are blocked; tool output is withheld (`fail_mode = closed`, the default). |
+| A project file that tries to weaken protection | Ignored until `nymize trust`; asked again after every change. |
 
 ## Known gaps
 
@@ -52,7 +52,7 @@ a malicious agent that tries to get data out on purpose.
 [claude-code.md](claude-code.md))
 - Prompts cannot be rewritten by a hook, only blocked. Sending the
   cleaned version means pasting it.
-- A prompt you resend with `redact:allow ` is sent and stored as written.
+- A prompt you resend with `nymize:allow ` is sent and stored as written.
 - A slash command with a secret argument is written to
   `~/.claude/history.jsonl` before the hook can block it.
 - In headless mode (`claude -p`), a blocked prompt was stored once in the
@@ -65,11 +65,11 @@ a malicious agent that tries to get data out on purpose.
   the session transcript. Use `/rewind` (or `/clear`) before continuing,
   or it is sent with the next message.
 - Claude Code's own telemetry, logs and hooks of other plugins may see
-  tool output before redact rewrites it.
+  tool output before nymize rewrites it.
 - Output of `!` commands you run yourself is added to the conversation;
   whether it goes through the tool hooks is not verified, so treat it as
   unredacted.
-- Plugins cannot ship permission rules. Without `redact setup claude-code`,
+- Plugins cannot ship permission rules. Without `nymize setup claude-code`,
   Claude can try to read secret files, and only the hooks stand in the way.
 
 **Local storage**

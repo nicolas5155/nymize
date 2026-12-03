@@ -1,0 +1,13 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: "e.run(&[\"rules\", \"list\", \"--pack\", \"cloud\"], None).snap()"
+---
+exit: 0
+--- stdout
+ID                           SEVERITY  CATEGORY     SOURCE
+cloud.aws-access-key-id      high      cloud        cloud
+cloud.aws-secret-access-key  critical  cloud        cloud
+cloud.gcp-api-key            high      cloud        cloud
+cloud.azure-storage-key      critical  cloud        cloud
+4 rules
+--- stderr

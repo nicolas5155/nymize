@@ -1,0 +1,17 @@
+[package]
+name = "nymize-rules"
+description = "Built-in rule packs for nymize"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nymize-core = { path = "../nymize-core" }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

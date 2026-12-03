@@ -1,0 +1,21 @@
+---
+source: crates/nymize-cli/tests/cli.rs
+expression: "e.run(&[\"--level\", \"strict\", \"-v\", \"--vault\", \"t\", \"ticket.txt\"], None).snap()"
+---
+exit: 0
+--- stdout
+From: <EMAIL_1>@<DOMAIN_1>
+Host 10.20.30.<IP_1> failed; retry from <IP_2>
+export GITHUB_TOKEN=<GITHUB_TOKEN_1>
+card <CARD_1> on file
+nothing else here
+--- stderr
+nymize: vault key from [TMP]/data/vault.key (no OS keychain available)
+nymize: packs: secrets, cloud, gitleaks, pii-common
+nymize: vault: t
+nymize: 5 finding(s): 2 block, 3 redact; 5 replaced
+nymize:   1:7: redact medium/high pii.email jbkqu…net
+nymize:   2:6: redact low/medium ip.v4 ••••(11)
+nymize:   2:37: redact low/medium ip.v4 ••••(11)
+nymize:   3:21: block  high/high secrets.github-token ghp_n…mNc
+nymize:   4:6: block  high/high pii.credit-card 45…20

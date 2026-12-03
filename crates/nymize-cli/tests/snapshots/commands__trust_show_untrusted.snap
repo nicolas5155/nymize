@@ -1,0 +1,11 @@
+---
+source: crates/nymize-cli/tests/commands.rs
+expression: "e.run(&[\"trust\", \"--show\"], None).snap()"
+---
+exit: 0
+--- stdout
+.nymize.toml: not trusted
+settings that weaken protection:
+  - disables rule "pii.email"
+  - lowers level to relaxed (from balanced)
+--- stderr

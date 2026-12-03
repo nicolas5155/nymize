@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-pub use redact_core::testgen::{Expected, instantiate};
+pub use nymize_core::testgen::{Expected, instantiate};
 
 /// One concrete test document.
 #[derive(Debug, Clone)]

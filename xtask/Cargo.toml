@@ -9,8 +9,8 @@ workspace = true
 
 [dependencies]
 aho-corasick = "1.1.5"
-redact-core = { version = "0.1.0", path = "../crates/redact-core", features = ["schema"] }
-redact-rules = { version = "0.1.0", path = "../crates/redact-rules" }
+nymize-core = { version = "0.1.0", path = "../crates/nymize-core", features = ["schema"] }
+nymize-rules = { version = "0.1.0", path = "../crates/nymize-rules" }
 regex = "1.13.2"
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }

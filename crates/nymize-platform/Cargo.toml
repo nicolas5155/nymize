@@ -1,0 +1,24 @@
+[package]
+name = "nymize-platform"
+description = "Native platform integration for nymize: config discovery, trust, keychain, clipboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nymize-core = { path = "../nymize-core" }
+nymize-vault = { path = "../nymize-vault" }
+nymize-rules = { path = "../nymize-rules" }
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "display"] }
+fs4 = { version = "0.13.1", features = ["sync"] }
+getrandom = "0.3.4"
+zeroize = "1.9.2"

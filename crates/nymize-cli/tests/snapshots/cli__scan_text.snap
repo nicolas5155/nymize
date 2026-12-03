@@ -1,0 +1,13 @@
+---
+source: crates/nymize-cli/tests/cli.rs
+expression: "e.run(&[\"scan\", \"ticket.txt\", \"clean.txt\"], None).snap()"
+---
+exit: 1
+--- stdout
+ticket.txt:1:7: redact medium/high pii.email jbkqu…net
+ticket.txt:2:6: warn   low/medium ip.v4 ••••(11)
+ticket.txt:2:37: warn   low/medium ip.v4 ••••(11)
+ticket.txt:3:21: redact high/high secrets.github-token ghp_n…mNc
+ticket.txt:4:6: redact high/high pii.credit-card 45…20
+--- stderr
+nymize: 5 finding(s) in 2 input(s): 3 redact, 2 warn

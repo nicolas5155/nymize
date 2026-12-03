@@ -2,17 +2,17 @@
 
 use std::process::ExitCode;
 
-use redact_core::ConfigFile;
+use nymize_core::ConfigFile;
 
-pub const PATH: &str = "schema/redact-config.v1.json";
+pub const PATH: &str = "schema/nymize-config.v1.json";
 
 /// Renders the schema as pretty JSON with a trailing newline.
 pub fn render() -> String {
     let mut schema = schemars::schema_for!(ConfigFile);
-    schema.insert("title".into(), "redact config (version 1)".into());
+    schema.insert("title".into(), "nymize config (version 1)".into());
     schema.insert(
         "description".into(),
-        "Config and rule file for redact: ~/.config/redact/config.toml, .redact.toml, or built-in packs."
+        "Config and rule file for nymize: ~/.config/nymize/config.toml, .nymize.toml, or built-in packs."
             .into(),
     );
     let value = serde_json::to_value(&schema).expect("schema serializes");

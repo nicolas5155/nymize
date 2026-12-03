@@ -1,0 +1,92 @@
+---
+source: crates/nymize-cli/tests/hooks.rs
+expression: s
+---
+### clean (captured prompt)
+exit: 0
+(no output)
+
+### warn: allowed with a note
+exit: 0
+{
+  "systemMessage": "nymize: this prompt was sent with 1 value that may be sensitive (flagged only at this level):\n  - line 1: pii.email ja…rg (medium)"
+}
+
+### nymize: blocked, cleaned copy
+exit: 0
+{
+  "decision": "block",
+  "reason": "nymize blocked this prompt: it contains 1 sensitive value.\n  - line 2: kv.secret-assignment vl9CS…wEQ (medium)\n\nCleaned prompt (saved in [TMP]/data/claude-code/cleaned-prompt.txt):\nwhy does login fail?\nsession_secret = <SESSION_1>\n\nTo send the cleaned prompt, paste it. To send the original anyway, press ↑ and put \"nymize:allow \" in front of it (or \"nymize:allow-always \" to also stop flagging these values).",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "suppressOriginalPrompt": true
+  }
+}
+
+### resubmitted with nymize:allow
+exit: 0
+{
+  "systemMessage": "nymize: prompt sent as written, at your request.",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "The user confirmed sending this prompt as written. The leading `nymize:allow` marker is a confirmation for nymize, not part of the request."
+  }
+}
+
+### nymize:allow again: the block was used up
+exit: 0
+{
+  "decision": "block",
+  "reason": "nymize blocked this prompt: it contains 1 sensitive value.\n  - line 2: kv.secret-assignment vl9CS…wEQ (medium)\n\nCleaned prompt (saved in [TMP]/data/claude-code/cleaned-prompt.txt):\nwhy does login fail?\nsession_secret = <SESSION_1>\n\nTo send the cleaned prompt, paste it. To send the original anyway, press ↑ and put \"nymize:allow \" in front of it (or \"nymize:allow-always \" to also stop flagging these values).\n(nymize:allow only works for the unchanged prompt within 10 minutes of the block.)",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "suppressOriginalPrompt": true
+  }
+}
+
+### nymize:allow-always
+exit: 0
+{
+  "systemMessage": "nymize: prompt sent as written, at your request. 1 value was added to the safe list in [TMP]/cfg/config.toml; it will not be flagged again.",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "The user confirmed sending this prompt as written. The leading `nymize:allow` marker is a confirmation for nymize, not part of the request."
+  }
+}
+
+### safe-listed value is no longer flagged
+exit: 0
+(no output)
+
+### block: critical
+exit: 0
+{
+  "decision": "block",
+  "reason": "nymize blocked this prompt: it contains 1 sensitive value.\n  - line 2: gitleaks.private-key -----…--- (critical)\n\nCleaned prompt (saved in [TMP]/data/claude-code/cleaned-prompt.txt):\nplease fix ssh with this key:\n<PRIVATE_KEY_1>\n\nThe original cannot be sent as written: it contains values that are never sent as-is (critical findings).",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "suppressOriginalPrompt": true
+  }
+}
+
+### block: nymize:allow is refused
+exit: 0
+{
+  "decision": "block",
+  "reason": "nymize: this prompt cannot be sent as written: it contains values that are never sent as-is (critical findings). Send the cleaned prompt instead.",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "suppressOriginalPrompt": true
+  }
+}
+
+### @file mention
+exit: 0
+{
+  "decision": "block",
+  "reason": "nymize blocked this prompt: it contains 1 sensitive value.\nFiles mentioned with @ are attached without redaction:\n  - app.env:2: kv.secret-assignment FA…7d (medium)\n\nTo share that file safely, ask without the @ so Claude opens it with the Read tool, whose output nymize cleans.\n\nTo send the original anyway, press ↑ and put \"nymize:allow \" in front of it (or \"nymize:allow-always \" to also stop flagging these values).",
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "suppressOriginalPrompt": true
+  }
+}

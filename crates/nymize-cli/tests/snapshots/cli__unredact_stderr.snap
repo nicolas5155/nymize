@@ -1,0 +1,5 @@
+---
+source: crates/nymize-cli/tests/cli.rs
+expression: u.stderr
+---
+nymize: restored 6 placeholder(s)

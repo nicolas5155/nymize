@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use redact_core::{Engine, ScanContext, compile_rules, mask};
+use nymize_core::{Engine, ScanContext, compile_rules, mask};
 use serde::{Deserialize, Serialize};
 
 use crate::corpus::{self, Case};
@@ -147,14 +147,14 @@ fn ratio(a: usize, b: usize) -> f64 {
 /// Engine over the default built-in packs, including their safe lists.
 /// Engine with every built-in pack, opt-in packs included, so all rules
 /// are measured (and need corpus coverage).
-pub fn build_engine() -> Result<Engine, redact_core::ConfigError> {
-    let all: Vec<String> = redact_rules::PACKS
+pub fn build_engine() -> Result<Engine, nymize_core::ConfigError> {
+    let all: Vec<String> = nymize_rules::PACKS
         .iter()
         .map(|p| p.name.to_owned())
         .collect();
-    let files = redact_rules::load(Some(&all))?;
+    let files = nymize_rules::load(Some(&all))?;
     let rules = compile_rules(&files)?;
-    let opts = redact_core::EngineOptions::from_files(&files)?;
+    let opts = nymize_core::EngineOptions::from_files(&files)?;
     Ok(Engine::with_options(rules, [0; 32], opts))
 }
 
