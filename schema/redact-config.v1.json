@@ -380,6 +380,14 @@
         },
         "rule": {
           "type": "string"
+        },
+        "stopwords": {
+          "description": "Words that make a value safe when it contains them (ASCII\ncase-insensitive substring match, like gitleaks stopwords).",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,

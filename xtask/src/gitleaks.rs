@@ -155,10 +155,21 @@ fn usable_regexes(list: &[String], what: &str, notes: &mut Vec<String>) -> Vec<S
         .collect()
 }
 
-/// Case-insensitive alternation for gitleaks stopwords (secret contains word).
-fn stopword_regex(words: &[String]) -> String {
-    let alts: Vec<String> = words.iter().map(|w| regex::escape(w)).collect();
-    format!("(?i)(?:{})", alts.join("|"))
+/// A `[[safe.rules]]` block (empty string when there is nothing to allow).
+/// Stopwords stay a word list (matched with Aho-Corasick, case-insensitive):
+/// as one big case-insensitive regex they cost ~100 µs per check.
+fn safe_block(rule: &str, regexes: &[String], stopwords: &[String]) -> String {
+    if regexes.is_empty() && stopwords.is_empty() {
+        return String::new();
+    }
+    let mut b = format!("\n[[safe.rules]]\nrule = \"{rule}\"\n");
+    if !regexes.is_empty() {
+        let _ = writeln!(b, "regexes = {}", tlist(regexes));
+    }
+    if !stopwords.is_empty() {
+        let _ = writeln!(b, "stopwords = {}", tlist(stopwords));
+    }
+    b
 }
 
 fn category_and_severity(id: &str) -> (&'static str, &'static str) {
@@ -205,23 +216,14 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
     let mut safe_blocks = String::new();
     // Global allowlist → applies to every gitleaks rule.
     if let Some(a) = &cfg.allowlist {
-        let mut regexes = usable_regexes(&a.regexes, "global allowlist", &mut notes);
-        if !a.stopwords.is_empty() {
-            regexes.push(stopword_regex(&a.stopwords));
-        }
+        let regexes = usable_regexes(&a.regexes, "global allowlist", &mut notes);
         if !a.paths.is_empty() {
             notes.push(format!(
                 "global allowlist: {} path regexes not imported (path-based safe lists use globs)",
                 a.paths.len()
             ));
         }
-        if !regexes.is_empty() {
-            let _ = write!(
-                safe_blocks,
-                "\n[[safe.rules]]\nrule = \"gitleaks.*\"\nregexes = {}\n",
-                tlist(&regexes)
-            );
-        }
+        safe_blocks.push_str(&safe_block("gitleaks.*", &regexes, &a.stopwords));
     }
 
     for r in &cfg.rules {
@@ -297,6 +299,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
 
         // Per-rule allowlists that target the secret.
         let mut regexes = Vec::new();
+        let mut stopwords: Vec<String> = Vec::new();
         for a in &r.allowlists {
             let target = a.regex_target.as_deref().unwrap_or("secret");
             if a.condition.is_some() || !a.paths.is_empty() {
@@ -314,9 +317,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
                 ));
             }
             // Stopwords are always matched against the secret in gitleaks.
-            if !a.stopwords.is_empty() {
-                regexes.push(stopword_regex(&a.stopwords));
-            }
+            stopwords.extend(a.stopwords.iter().cloned());
         }
 
         // Allowlist regexes Rust rejects are dropped (stricter, never weaker).
@@ -324,13 +325,8 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
 
         // Validate by compiling this rule on its own.
         let mut candidate = format!("version = 1\n{block}");
-        if !regexes.is_empty() {
-            let _ = write!(
-                candidate,
-                "\n[[safe.rules]]\nrule = \"{id}\"\nregexes = {}\n",
-                tlist(&regexes)
-            );
-        }
+        let safe = safe_block(&id, &regexes, &stopwords);
+        candidate.push_str(&safe);
         let check = ParsedFile::parse(Origin::Builtin("gitleaks".into()), candidate.clone())
             .and_then(|f| compile_rules(&[f]).map(|_| ()));
         if let Err(e) = check {
@@ -339,13 +335,7 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
             continue;
         }
         out.push_str(&block);
-        if !regexes.is_empty() {
-            let _ = write!(
-                safe_blocks,
-                "\n[[safe.rules]]\nrule = \"{id}\"\nregexes = {}\n",
-                tlist(&regexes)
-            );
-        }
+        safe_blocks.push_str(&safe);
         imported += 1;
     }
     out.push_str(&safe_blocks);
@@ -443,9 +433,10 @@ mod tests {
     fn literal_strings() {
         assert_eq!(tstr(r"\bab"), r"'''\bab'''");
         assert_eq!(tstr("a'''b"), r#""a'''b""#);
+        assert_eq!(safe_block("r", &[], &[]), "");
         assert_eq!(
-            stopword_regex(&["a.b".into(), "c".into()]),
-            r"(?i)(?:a\.b|c)"
+            safe_block("r", &[], &["a.b".into(), "c".into()]),
+            "\n[[safe.rules]]\nrule = \"r\"\nstopwords = ['''a.b''', '''c''']\n"
         );
     }
 

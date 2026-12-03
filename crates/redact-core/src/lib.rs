@@ -15,6 +15,7 @@ pub mod placeholder;
 pub mod policy;
 pub mod rule;
 pub mod safe;
+pub mod stream;
 pub mod testgen;
 pub mod trust;
 pub mod types;
@@ -31,6 +32,7 @@ pub use rule::{
     LazyRegex, ParsedFile, PathFilter, Rule, RuleMatch, RuleTestFailure, compile_rules,
 };
 pub use safe::{SafeList, safe_hash};
+pub use stream::{StreamRedactor, StreamSummary};
 pub use types::{
     Action, Category, Client, Confidence, Encoding, Format, Layer, Level, ParseEnumError, RuleId,
     RuleSource, Severity,

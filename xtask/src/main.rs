@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+mod bench;
 mod compare;
 mod corpus;
 mod eval;
@@ -22,12 +23,13 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("gen-schema") => schema::run(check),
         Some("eval") => eval::run(&args[1..]),
+        Some("bench-stream") => bench::run(&args[1..]),
         Some("gen-corpus") => compare::gen_corpus(&args[1..]),
         Some("compare-gitleaks") => compare::compare_gitleaks(&args[1..]),
         Some("import-gitleaks") => gitleaks::run(check),
         other => {
             eprintln!(
-                "usage: cargo xtask <gen-schema|import-gitleaks|eval|gen-corpus|compare-gitleaks> [flags]   (got {other:?})"
+                "usage: cargo xtask <gen-schema|import-gitleaks|eval|gen-corpus|compare-gitleaks|bench-stream> [flags]   (got {other:?})"
             );
             ExitCode::from(2)
         }

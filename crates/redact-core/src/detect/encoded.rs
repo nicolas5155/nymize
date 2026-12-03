@@ -16,9 +16,9 @@ use crate::types::Encoding;
 pub const MAX_TOKEN: usize = 64 * 1024;
 
 static B64: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?-u)[A-Za-z0-9+/_\-]{12,}={0,2}").expect("base64 token regex"));
+    LazyLock::new(|| Regex::new(r"(?-u)[A-Za-z0-9+/_\-]{16,}={0,2}").expect("base64 token regex"));
 static HEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?-u)\b(?:[0-9a-fA-F]{2}){12,}\b").expect("hex token regex"));
+    LazyLock::new(|| Regex::new(r"(?-u)\b(?:[0-9a-fA-F]{2}){16,}\b").expect("hex token regex"));
 static PCT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?-u)(?:[A-Za-z0-9._~+\-]|%[0-9A-Fa-f]{2}){12,}").expect("percent token regex")
 });
@@ -132,8 +132,10 @@ pub fn find(input: &[u8]) -> Vec<Decoded> {
     for m in HEX.find_iter(input) {
         push(m.range(), Encoding::Hex, decode_hex(m.as_bytes()));
     }
-    for m in PCT.find_iter(input) {
-        push(m.range(), Encoding::Percent, decode_pct(m.as_bytes()));
+    if memchr::memchr(b'%', input).is_some() {
+        for m in PCT.find_iter(input) {
+            push(m.range(), Encoding::Percent, decode_pct(m.as_bytes()));
+        }
     }
     for m in B64.find_iter(input) {
         push(m.range(), Encoding::Base64, decode_b64(m.as_bytes()));
@@ -162,13 +164,13 @@ mod tests {
 
     #[test]
     fn hex_and_percent() {
-        let hex: String = "token=abc123xyz"
+        let hex: String = "token=abc123xyz789"
             .bytes()
             .map(|b| format!("{b:02x}"))
             .collect();
         let d = find(hex.as_bytes());
         assert_eq!(d[0].encoding, Encoding::Hex);
-        assert_eq!(d[0].bytes, b"token=abc123xyz");
+        assert_eq!(d[0].bytes, b"token=abc123xyz789");
         let d = find(b"q=%7B%22password%22%3A%22s3cret%22%7D");
         assert_eq!(d[0].encoding, Encoding::Percent);
         assert_eq!(d[0].bytes, br#"{"password":"s3cret"}"#);

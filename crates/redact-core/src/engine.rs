@@ -216,25 +216,66 @@ impl Engine {
         self.rule_index.get(id).map(|&i| &self.rules[i])
     }
 
-    /// Indices of rules whose keyword pre-check passes on `input`.
-    fn candidate_rules(&self, input: &[u8]) -> Vec<usize> {
-        let mut selected = vec![false; self.rules.len()];
+    /// Rules whose keyword pre-check passes on `input`, each with the
+    /// ranges to run its regex on: the whole input, or (for single-line
+    /// patterns) the lines around its keyword hits.
+    fn candidate_rules(&self, input: &[u8]) -> Vec<(usize, Vec<Range<usize>>)> {
+        enum Scope {
+            Whole,
+            Lines(Vec<Range<usize>>),
+        }
+        let mut scope: Vec<Option<Scope>> = Vec::with_capacity(self.rules.len());
+        scope.resize_with(self.rules.len(), || None);
         for &i in &self.always {
-            selected[i] = true;
+            scope[i] = Some(Scope::Whole);
         }
         if let Some(ac) = &self.keywords {
             // Overlapping search so that every keyword is seen, even when one
             // keyword is a prefix of another ("sk-" vs "sk-ant-").
             for m in ac.find_overlapping_iter(input) {
                 for &i in &self.keyword_rules[m.pattern().as_usize()] {
-                    selected[i] = true;
+                    let Some(n) = self.rules[i].max_lines else {
+                        scope[i] = Some(Scope::Whole);
+                        continue;
+                    };
+                    if matches!(scope[i], Some(Scope::Whole)) {
+                        continue;
+                    }
+                    // A match touching the keyword's line spans at most n
+                    // more lines; one extra line of context either way.
+                    let window = line_window(input, m.start(), m.end(), n + 1);
+                    match scope[i].get_or_insert_with(|| Scope::Lines(Vec::new())) {
+                        Scope::Whole => {}
+                        Scope::Lines(v) => match v.last_mut() {
+                            Some(l) if window.start <= l.end && l.start <= window.end => {
+                                l.start = l.start.min(window.start);
+                                l.end = l.end.max(window.end);
+                            }
+                            _ => v.push(window.clone()),
+                        },
+                    }
                 }
             }
         }
-        selected
-            .iter()
+        scope
+            .into_iter()
             .enumerate()
-            .filter_map(|(i, &s)| s.then_some(i))
+            .filter_map(|(i, s)| match s? {
+                Scope::Whole => Some((i, std::iter::once(0..input.len()).collect())),
+                Scope::Lines(mut v) => {
+                    // Hits arrive in end order, so windows are almost
+                    // sorted; make them disjoint.
+                    v.sort_unstable_by_key(|r| r.start);
+                    let mut merged: Vec<Range<usize>> = Vec::with_capacity(v.len());
+                    for r in v {
+                        match merged.last_mut() {
+                            Some(l) if r.start <= l.end => l.end = l.end.max(r.end),
+                            _ => merged.push(r),
+                        }
+                    }
+                    Some((i, merged))
+                }
+            })
             .collect()
     }
 
@@ -295,25 +336,27 @@ impl Engine {
     /// Layers 1–4 on one buffer (recursing into decoded tokens).
     fn detect(&self, input: &[u8], ctx: &ScanContext, depth: usize) -> Vec<Finding> {
         let mut findings = Vec::new();
-        for i in self.candidate_rules(input) {
+        for (i, windows) in self.candidate_rules(input) {
             let rule = &self.rules[i];
             if let (Some(filter), Some(path)) = (&rule.paths, &ctx.path)
                 && !filter.matches(path)
             {
                 continue;
             }
-            for m in rule.find_all(input) {
-                findings.push(self.finding(
-                    input,
-                    rule.id.clone(),
-                    rule.source.clone(),
-                    rule.category,
-                    rule.severity,
-                    m.confidence,
-                    Layer::KnownFormat,
-                    m.secret,
-                    rule.label.clone(),
-                ));
+            for w in windows {
+                for m in rule.find_all(&input[w.clone()]) {
+                    findings.push(self.finding(
+                        input,
+                        rule.id.clone(),
+                        rule.source.clone(),
+                        rule.category,
+                        rule.severity,
+                        m.confidence,
+                        Layer::KnownFormat,
+                        m.secret.start + w.start..m.secret.end + w.start,
+                        rule.label.clone(),
+                    ));
+                }
             }
         }
         let mut candidates = Vec::new();
@@ -453,6 +496,23 @@ impl Engine {
         )
     }
 
+    /// A private-key finding over all of `value` (streaming fallback when
+    /// the PEM detector is disabled).
+    pub(crate) fn synthetic_private_key(&self, value: &[u8]) -> Finding {
+        self.candidate_finding(
+            value,
+            Candidate {
+                detector: pem::PRIVATE_KEY_ID,
+                category: crate::Category::PrivateKey,
+                severity: Severity::Critical,
+                confidence: Confidence::High,
+                layer: Layer::MultiLine,
+                span: 0..value.len(),
+                label: "PRIVATE_KEY".into(),
+            },
+        )
+    }
+
     /// Rank used to pick the finding whose metadata survives an overlap.
     fn rank(&self, f: &Finding) -> (Severity, Confidence, u8, u8, u8, usize) {
         let rule = self.rule(&f.rule_id);
@@ -476,24 +536,35 @@ impl Engine {
     fn resolve(&self, input: &[u8], mut findings: Vec<Finding>) -> Vec<Finding> {
         let overlaps =
             |a: &Finding, b: &Finding| a.span.start < b.span.end && b.span.start < a.span.end;
-        let superseded: Vec<bool> = findings
-            .iter()
-            .map(|f| {
-                findings.iter().any(|g| {
-                    overlaps(f, g)
-                        && self
-                            .rule(&g.rule_id)
-                            .is_some_and(|r| r.supersedes.contains(&f.rule_id))
-                })
-            })
-            .collect();
+        findings.sort_by_key(|f| (f.span.start, std::cmp::Reverse(f.span.end)));
+        // Sweep: only findings that start before `f` ends can overlap it.
+        let supersedes = |g: &Finding, f: &Finding| {
+            self.rule(&g.rule_id)
+                .is_some_and(|r| r.supersedes.contains(&f.rule_id))
+        };
+        let mut superseded = vec![false; findings.len()];
+        for a in 0..findings.len() {
+            for b in a + 1..findings.len() {
+                if findings[b].span.start >= findings[a].span.end {
+                    break;
+                }
+                if !overlaps(&findings[a], &findings[b]) {
+                    continue;
+                }
+                if supersedes(&findings[a], &findings[b]) {
+                    superseded[b] = true;
+                }
+                if supersedes(&findings[b], &findings[a]) {
+                    superseded[a] = true;
+                }
+            }
+        }
         let mut i = 0;
         findings.retain(|_| {
             let keep = !superseded[i];
             i += 1;
             keep
         });
-        findings.sort_by_key(|f| (f.span.start, std::cmp::Reverse(f.span.end)));
 
         let mut out: Vec<Finding> = Vec::with_capacity(findings.len());
         let mut group: Vec<Finding> = Vec::new();
@@ -539,7 +610,23 @@ impl Engine {
     }
 }
 
+/// The lines holding `start..end`, widened by `extra` lines on each side.
+fn line_window(input: &[u8], start: usize, end: usize, extra: usize) -> Range<usize> {
+    let mut a = memchr::memrchr(b'\n', &input[..start]).map_or(0, |i| i + 1);
+    let mut b = memchr::memchr(b'\n', &input[end..]).map_or(input.len(), |i| end + i);
+    for _ in 0..extra {
+        if a > 0 {
+            a = memchr::memrchr(b'\n', &input[..a - 1]).map_or(0, |i| i + 1);
+        }
+        if b < input.len() {
+            b = memchr::memchr(b'\n', &input[b + 1..]).map_or(input.len(), |i| b + 1 + i);
+        }
+    }
+    a..b
+}
+
 #[cfg(test)]
+#[allow(clippy::single_range_in_vec_init)]
 mod tests {
     use super::*;
     use crate::error::Origin;
@@ -583,8 +670,25 @@ pattern = '''[a-z]+@[a-z]+\.org'''
     #[test]
     fn keyword_rules_skipped_without_keyword() {
         let e = engine(RULES);
-        assert_eq!(e.candidate_rules(b"nothing here"), vec![1]);
-        assert_eq!(e.candidate_rules(b"has TOK_ here"), vec![0, 1]);
+        assert_eq!(e.candidate_rules(b"nothing here"), vec![(1, vec![0..12])]);
+        assert_eq!(
+            e.candidate_rules(b"has TOK_ here"),
+            vec![(0, vec![0..13]), (1, vec![0..13])]
+        );
+    }
+
+    #[test]
+    fn single_line_rules_scan_only_lines_near_a_keyword() {
+        let e = engine(RULES);
+        let input = b"a\nb\nc TOK_x\nd\ne\nf TOK_y\n";
+        let c = e.candidate_rules(input);
+        // t.prefixed: lines b..d around the first hit, e..end around the
+        // second; t.always: everything.
+        assert_eq!(c[0], (0, vec![2..13, 14..input.len()]));
+        assert_eq!(c[1], (1, vec![0..input.len()]));
+        assert_eq!(line_window(b"a\nb\nc\nd", 4, 5, 1), 2..7);
+        assert_eq!(line_window(b"a\nb\nc\nd", 4, 5, 2), 0..7);
+        assert_eq!(line_window(b"only", 1, 2, 3), 0..4);
     }
 
     #[test]

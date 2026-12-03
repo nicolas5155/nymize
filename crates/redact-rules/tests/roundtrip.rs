@@ -2,7 +2,9 @@
 //! secrets, PII and noise.
 
 use proptest::prelude::*;
-use redact_core::{Engine, EngineOptions, MemoryStore, ScanContext, compile_rules, unredact};
+use redact_core::{
+    Engine, EngineOptions, MemoryStore, ScanContext, StreamRedactor, compile_rules, unredact,
+};
 
 fn engine() -> &'static Engine {
     static ENGINE: std::sync::OnceLock<Engine> = std::sync::OnceLock::new();
@@ -51,6 +53,25 @@ proptest! {
         let u = unredact(&r.output, &store);
         prop_assert!(u.unknown.is_empty(), "{:?}", u.unknown);
         prop_assert_eq!(String::from_utf8(u.output).unwrap(), input);
+    }
+
+    #[test]
+    fn stream_equals_whole_document(
+        lines in prop::collection::vec(prop::collection::vec(fragment(), 1..6), 1..30),
+        chunk in 1usize..200,
+    ) {
+        let e = engine();
+        let input: String = lines.iter().map(|l| l.concat() + "\n").collect();
+        let whole = e.redact(input.as_bytes(), &ScanContext::default(), &mut MemoryStore::new());
+        let mut store = MemoryStore::new();
+        let mut s = StreamRedactor::new(e, ScanContext::default(), &mut store);
+        let mut out = Vec::new();
+        for c in input.as_bytes().chunks(chunk) {
+            s.push(c, &mut out);
+        }
+        let (_, sum) = s.finish(&mut out);
+        prop_assert_eq!(String::from_utf8(out).unwrap(), String::from_utf8(whole.output).unwrap());
+        prop_assert_eq!(sum.findings as usize, whole.findings.len());
     }
 }
 

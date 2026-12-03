@@ -7,6 +7,7 @@
 
 use std::collections::HashSet;
 
+use aho_corasick::AhoCorasick;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use regex::bytes::{Regex, RegexBuilder};
 use sha2::{Digest, Sha256};
@@ -25,18 +26,26 @@ pub fn safe_hash(value: &[u8]) -> String {
 struct Entry {
     hashes: HashSet<String>,
     regexes: Vec<Regex>,
+    stopwords: Option<AhoCorasick>,
     paths: Option<GlobSet>,
 }
 
 impl Entry {
-    fn matches(&self, value: &[u8], hash: &str, path: Option<&str>) -> bool {
-        self.hashes.contains(hash)
+    fn matches(&self, value: &[u8], hash: &mut Option<String>, path: Option<&str>) -> bool {
+        (!self.hashes.is_empty()
+            && self
+                .hashes
+                .contains(hash.get_or_insert_with(|| safe_hash(value)).as_str()))
+            || self.stopwords.as_ref().is_some_and(|s| s.is_match(value))
             || self.regexes.iter().any(|r| r.is_match(value))
             || matches!((&self.paths, path), (Some(g), Some(p)) if g.is_match(p))
     }
 
     fn is_empty(&self) -> bool {
-        self.hashes.is_empty() && self.regexes.is_empty() && self.paths.is_none()
+        self.hashes.is_empty()
+            && self.regexes.is_empty()
+            && self.stopwords.is_none()
+            && self.paths.is_none()
     }
 }
 
@@ -128,17 +137,30 @@ impl SafeList {
         for RuleSafe {
             rule,
             regexes,
+            stopwords,
             hashes,
             paths,
         } in &safe.rules
         {
-            let e = compile_entry(
+            let mut e = compile_entry(
                 hashes,
                 regexes,
                 paths,
                 origin,
                 &format!("[[safe.rules]] rule = {rule:?}"),
             )?;
+            if !stopwords.is_empty() {
+                e.stopwords = Some(
+                    AhoCorasick::builder()
+                        .ascii_case_insensitive(true)
+                        .build(stopwords)
+                        .map_err(|x| ConfigError {
+                            origin: origin.label(),
+                            location: None,
+                            message: format!("[[safe.rules]] rule = {rule:?}: stopwords: {x}"),
+                        })?,
+                );
+            }
             if e.is_empty() {
                 continue;
             }
@@ -153,13 +175,14 @@ impl SafeList {
 
     /// Whether a finding of `rule_id` with `value` (at `path`) is safe-listed.
     pub fn check(&self, rule_id: &str, value: &[u8], path: Option<&str>) -> Option<SafeReason> {
-        let hash = safe_hash(value);
-        if self.global.matches(value, &hash, path) {
+        // Hashed only if some entry has hashes.
+        let mut hash = None;
+        if self.global.matches(value, &mut hash, path) {
             return Some(SafeReason::Global);
         }
         self.per_rule
             .iter()
-            .any(|(sel, e)| sel.matches(rule_id) && e.matches(value, &hash, path))
+            .any(|(sel, e)| sel.matches(rule_id) && e.matches(value, &mut hash, path))
             .then_some(SafeReason::Rule)
     }
 }
@@ -169,6 +192,9 @@ impl SafeList {
 /// downgraded to low confidence rather than dropped.
 pub fn is_documented_example(category: crate::Category, value: &[u8]) -> bool {
     use crate::Category as C;
+    if !matches!(category, C::Ip | C::Email | C::Phone | C::CreditCard) {
+        return false;
+    }
     let s = String::from_utf8_lossy(value).to_ascii_lowercase();
     match category {
         C::Ip => {

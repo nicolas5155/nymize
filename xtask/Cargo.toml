@@ -8,6 +8,7 @@ publish = false
 workspace = true
 
 [dependencies]
+aho-corasick = "1.1.5"
 redact-core = { version = "0.1.0", path = "../crates/redact-core", features = ["schema"] }
 redact-rules = { version = "0.1.0", path = "../crates/redact-rules" }
 regex = "1.13.2"

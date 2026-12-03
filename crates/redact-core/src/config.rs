@@ -184,6 +184,10 @@ pub struct RuleSafe {
     pub rule: String,
     #[serde(default)]
     pub regexes: Vec<String>,
+    /// Words that make a value safe when it contains them (ASCII
+    /// case-insensitive substring match, like gitleaks stopwords).
+    #[serde(default)]
+    pub stopwords: Vec<String>,
     #[serde(default)]
     pub hashes: Vec<String>,
     #[serde(default)]

@@ -231,6 +231,9 @@ pub struct Rule {
     pub secret_group: usize,
     /// Lowercased keywords; empty means "always run".
     pub keywords: Vec<String>,
+    /// Most newlines a match can contain (`None`: unbounded or large). Lets
+    /// the engine scan only the lines around a keyword hit.
+    pub max_lines: Option<usize>,
     pub min_entropy: Option<f64>,
     pub validator: Validator,
     pub label: String,
@@ -418,13 +421,17 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
     let bad_pattern = |e: &dyn std::fmt::Display| {
         pattern_loc.err(format!("rule {:?}: invalid pattern:\n{e}", m.id))
     };
+    // Syntax check (fast) and shape analysis; built-in patterns are
+    // compiled on first use.
+    let hir = regex_syntax::ParserBuilder::new()
+        .utf8(false)
+        .build()
+        .parse(pattern)
+        .map_err(|e| bad_pattern(&e))?;
+    // Bounded multi-line matches still get a line window; large bounds
+    // are not worth it.
+    let max_lines = max_newlines(&hir).filter(|&n| n <= 16);
     let regex = if matches!(m.source, RuleSource::Builtin { .. }) {
-        // Syntax check only (fast); compiled on first use.
-        let hir = regex_syntax::ParserBuilder::new()
-            .utf8(false)
-            .build()
-            .parse(pattern)
-            .map_err(|e| bad_pattern(&e))?;
         let groups = hir.properties().explicit_captures_len();
         (
             LazyRegex {
@@ -489,6 +496,7 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
         regex,
         secret_group,
         keywords,
+        max_lines,
         min_entropy: m.min_entropy,
         validator: m.validator.unwrap_or_default(),
         label,
@@ -502,6 +510,36 @@ fn compile_one(m: &MergedRule) -> Result<Rule, ConfigError> {
             .collect(),
         tests: m.tests.clone().unwrap_or_default(),
     })
+}
+
+/// Most `\n` bytes a match of `hir` can contain (`None` = unbounded).
+fn max_newlines(hir: &regex_syntax::hir::Hir) -> Option<usize> {
+    use regex_syntax::hir::{Class, HirKind};
+    match hir.kind() {
+        HirKind::Empty | HirKind::Look(_) => Some(0),
+        HirKind::Literal(l) => Some(l.0.iter().filter(|&&b| b == b'\n').count()),
+        HirKind::Class(Class::Unicode(c)) => Some(usize::from(
+            c.ranges()
+                .iter()
+                .any(|r| r.start() <= '\n' && '\n' <= r.end()),
+        )),
+        HirKind::Class(Class::Bytes(c)) => Some(usize::from(
+            c.ranges()
+                .iter()
+                .any(|r| r.start() <= b'\n' && b'\n' <= r.end()),
+        )),
+        HirKind::Repetition(r) => match max_newlines(&r.sub)? {
+            0 => Some(0),
+            n => n.checked_mul(usize::try_from(r.max?).ok()?),
+        },
+        HirKind::Capture(c) => max_newlines(&c.sub),
+        HirKind::Concat(v) => v
+            .iter()
+            .try_fold(0usize, |acc, h| acc.checked_add(max_newlines(h)?)),
+        HirKind::Alternation(v) => v
+            .iter()
+            .try_fold(0usize, |acc, h| Some(acc.max(max_newlines(h)?))),
+    }
 }
 
 /// Rule ids: lowercase letters, digits, `.`, `-`, `_`; 1–80 chars.
@@ -563,6 +601,34 @@ min_entropy = 3.0
 match = ["token=acme_live_{{gen:alnum32}}", "x acme_test_{{gen:alnum32}} y"]
 no_match = ["acme_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "acme_prod_{{gen:alnum32}}"]
 "#;
+
+    #[test]
+    fn newline_analysis() {
+        let p = |s: &str| {
+            max_newlines(
+                &regex_syntax::ParserBuilder::new()
+                    .utf8(false)
+                    .build()
+                    .parse(s)
+                    .unwrap(),
+            )
+        };
+        for single in [
+            r"ghp_[A-Za-z0-9]{36}",
+            r"[^\n]+",
+            r"\bkey=\S+",
+            r"(?m)^a$",
+            r"[ \t]*x",
+            r"a\s{0}",
+        ] {
+            assert_eq!(p(single), Some(0), "{single}");
+        }
+        assert_eq!(p(r"a\sb"), Some(1));
+        assert_eq!(p(r"k[\s'\x22]{0,3}=\s?(x|\n\n)"), Some(6));
+        for unbounded in [r"[\s\S]+", r"(?s).*", r"[^x]{4,}", r"a\s*b"] {
+            assert_eq!(p(unbounded), None, "{unbounded}");
+        }
+    }
 
     #[test]
     fn compiles_and_matches_secret_group() {
