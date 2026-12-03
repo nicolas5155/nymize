@@ -435,14 +435,16 @@ fn looks_like_code(v: &[u8], next: Option<u8>) -> bool {
 }
 
 /// Rejects empty values, placeholders, references and our own placeholders.
+/// Runs for every finding, so it does not allocate.
 pub(crate) fn plausible_value(v: &[u8]) -> bool {
     let t = v.trim_ascii();
     if t.len() < 3 {
         return false;
     }
-    let lower = t.to_ascii_lowercase();
-    let s = String::from_utf8_lossy(&lower);
-    if PLACEHOLDER_VALUES.contains(&s.as_ref()) {
+    if PLACEHOLDER_VALUES
+        .iter()
+        .any(|p| t.eq_ignore_ascii_case(p.as_bytes()))
+    {
         return false;
     }
     let all = |f: fn(&u8) -> bool| t.iter().all(f);
@@ -452,15 +454,15 @@ pub(crate) fn plausible_value(v: &[u8]) -> bool {
     if all(u8::is_ascii_digit) && t.len() < 6 {
         return false;
     }
-    let starts = |p: &str| s.starts_with(p);
+    let starts = |p: &str| t.len() >= p.len() && t[..p.len()].eq_ignore_ascii_case(p.as_bytes());
     // References: $VAR, ${VAR}, %VAR%, {{ var }}, <your-token>, env(…)
-    if starts("$") || starts("{{") || starts("<") || starts("%") && s.ends_with('%') {
+    if starts("$") || starts("{{") || starts("<") || starts("%") && t.ends_with(b"%") {
         return false;
     }
     if starts("your") || starts("process.env") || starts("os.environ") || starts("env(") {
         return false;
     }
-    if starts("...") || s.ends_with("...") {
+    if starts("...") || t.ends_with(b"...") {
         return false;
     }
     // Documentation values (AKIAIOSFODNN7EXAMPLE, …EXAMPLEKEY).
