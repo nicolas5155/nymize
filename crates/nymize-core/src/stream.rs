@@ -12,8 +12,14 @@
 //!   material leaks line by line
 //!
 //! On line-based input the output equals whole-document redaction.
+//!
+//! Inside [`StreamRedactor::parallel`] (native targets only), complete
+//! pieces are scanned by worker threads and replaced in order on the calling
+//! thread: placeholders are numbered exactly as with one thread, so the
+//! output is identical.
 
 use std::collections::BTreeMap;
+use std::sync::mpsc;
 
 use crate::engine::{Engine, ScanContext};
 use crate::finding::Finding;
@@ -21,8 +27,14 @@ use crate::placeholder::PlaceholderStore;
 use crate::types::{Action, RuleId};
 
 pub const MAX_CHUNK: usize = 256 * 1024;
+/// Piece size when scanning with several threads: smaller pieces keep the
+/// threads evenly busy with less input in flight.
+pub const PAR_CHUNK: usize = 64 * 1024;
 pub const MAX_LINE: usize = 1024 * 1024;
 pub const MAX_PEM: usize = 64 * 1024;
+/// Pieces queued per thread before they are scanned. More than one, so
+/// placeholders for early pieces are written while later ones are scanned.
+pub const BATCH: usize = 4;
 
 const BEGIN: &[u8] = b"-----BEGIN ";
 const END: &[u8] = b"-----END ";
@@ -60,6 +72,19 @@ pub struct StreamRedactor<'a> {
     /// Dropping lines of an oversized private key until its END line.
     swallowing: bool,
     summary: StreamSummary,
+    /// Complete pieces waiting to be scanned, with their stream offsets.
+    pending: Vec<(Vec<u8>, usize)>,
+    pending_bytes: usize,
+    workers: Option<Workers>,
+}
+
+type ScanResult = std::thread::Result<Vec<Finding>>;
+
+/// Channels to the worker threads of [`StreamRedactor::parallel`].
+struct Workers {
+    n: usize,
+    jobs: mpsc::Sender<(usize, Vec<u8>)>,
+    results: mpsc::Receiver<(usize, Vec<u8>, ScanResult)>,
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -80,6 +105,81 @@ impl<'a> StreamRedactor<'a> {
             offset: 0,
             swallowing: false,
             summary: StreamSummary::default(),
+            pending: Vec::new(),
+            pending_bytes: 0,
+            workers: None,
+        }
+    }
+
+    /// Runs `f` with `threads` worker threads scanning for this redactor;
+    /// they stop when `f` returns. With 1 thread, or on wasm32, `f` runs
+    /// as is. Pieces are then at most [`PAR_CHUNK`] bytes, and up to
+    /// [`StreamRedactor::batch_bytes`] of them are scanned together.
+    ///
+    /// The threads live as long as `f` so that each keeps its regex caches
+    /// (new threads per batch would build new ones and use far more memory).
+    pub fn parallel<R>(mut self, threads: usize, f: impl FnOnce(&mut Self) -> R) -> R {
+        if threads <= 1 || cfg!(target_arch = "wasm32") {
+            return f(&mut self);
+        }
+        let engine = self.engine;
+        let ctx = self.ctx.clone();
+        let (jobs, job_rx) = mpsc::channel::<(usize, Vec<u8>)>();
+        let job_rx = std::sync::Mutex::new(job_rx);
+        let (ctx, job_rx) = (&ctx, &job_rx);
+        // `self` moves into the scope: if `f` panics, dropping it closes the
+        // job channel, so the workers stop and the scope can end.
+        std::thread::scope(move |s| {
+            let (res_tx, results) = mpsc::channel();
+            for _ in 0..threads {
+                let res_tx = res_tx.clone();
+                s.spawn(move || {
+                    loop {
+                        let job = match job_rx.lock() {
+                            Ok(rx) => rx.recv(),
+                            Err(_) => break,
+                        };
+                        let Ok((i, piece)) = job else { break };
+                        let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            engine.scan(&piece, ctx)
+                        }));
+                        if res_tx.send((i, piece, found)).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+            self.workers = Some(Workers {
+                n: threads,
+                jobs,
+                results,
+            });
+            let r = f(&mut self);
+            // Closes the job channel so the workers stop.
+            drop(self);
+            r
+        })
+    }
+
+    fn threads(&self) -> usize {
+        self.workers.as_ref().map_or(1, |w| w.n)
+    }
+
+    /// Input that keeps every thread busy: callers that read ahead can pass
+    /// up to this much per [`StreamRedactor::push`].
+    pub fn batch_bytes(&self) -> usize {
+        match &self.workers {
+            Some(w) => BATCH * w.n * PAR_CHUNK,
+            // One thread gains nothing from bigger batches.
+            None => PAR_CHUNK,
+        }
+    }
+
+    fn chunk(&self) -> usize {
+        if self.workers.is_some() {
+            PAR_CHUNK
+        } else {
+            MAX_CHUNK
         }
     }
 
@@ -95,19 +195,27 @@ impl<'a> StreamRedactor<'a> {
                 break;
             }
         }
+        self.flush(out, &mut findings);
         findings
     }
 
     /// Flushes everything left (an unterminated last line, an unfinished
     /// PEM block) and returns the totals.
     pub fn finish(mut self, out: &mut Vec<u8>) -> (Vec<Finding>, StreamSummary) {
+        self.close(out)
+    }
+
+    /// [`StreamRedactor::finish`] for use inside [`StreamRedactor::parallel`].
+    /// The redactor is empty afterwards and must not be used again.
+    pub fn close(&mut self, out: &mut Vec<u8>) -> (Vec<Finding>, StreamSummary) {
         let mut findings = Vec::new();
         while let Some(n) = self.next_piece(true, out, &mut findings) {
             if n == 0 {
                 break;
             }
         }
-        (findings, self.summary)
+        self.flush(out, &mut findings);
+        (findings, std::mem::take(&mut self.summary))
     }
 
     /// Processes one piece from the front of the buffer; returns the number
@@ -125,7 +233,7 @@ impl<'a> StreamRedactor<'a> {
             return self.swallow(eof);
         }
         let len = self.buf.len();
-        let mut end = match memchr::memrchr(b'\n', &self.buf[..len.min(MAX_CHUNK)]) {
+        let mut end = match memchr::memrchr(b'\n', &self.buf[..len.min(self.chunk())]) {
             Some(i) => i + 1,
             None => match memchr::memchr(b'\n', &self.buf[..len.min(MAX_LINE)]) {
                 Some(i) => i + 1,
@@ -165,30 +273,85 @@ impl<'a> StreamRedactor<'a> {
         Some(end)
     }
 
+    /// Queues the first `end` bytes of the buffer for scanning; flushes
+    /// when enough work is queued for every thread.
     fn redact_piece(&mut self, end: usize, out: &mut Vec<u8>, findings: &mut Vec<Finding>) {
         let piece: Vec<u8> = self.buf.drain(..end).collect();
-        let r = self.engine.redact(&piece, &self.ctx, self.store);
-        out.extend_from_slice(&r.output);
-        for mut f in r.findings {
-            self.record(&f);
-            f.span = f.span.start + self.offset..f.span.end + self.offset;
-            findings.push(f);
-        }
+        self.pending.push((piece, self.offset));
+        self.pending_bytes += end;
         self.offset += end;
+        if self.pending.len() >= BATCH * self.threads()
+            || self.pending_bytes >= BATCH * self.threads() * self.chunk()
+        {
+            self.flush(out, findings);
+        }
+    }
+
+    /// Scans the queued pieces (in parallel when allowed) and writes them
+    /// out in order.
+    fn flush(&mut self, out: &mut Vec<u8>, findings: &mut Vec<Finding>) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.pending);
+        self.pending_bytes = 0;
+        let StreamRedactor {
+            engine,
+            ctx,
+            store,
+            summary,
+            workers,
+            ..
+        } = self;
+        let mut apply = |piece: &[u8], offset: usize, found: Vec<Finding>| {
+            let r = engine.apply(piece, found, &mut **store);
+            out.extend_from_slice(&r.output);
+            for mut f in r.findings {
+                record(summary, &f);
+                f.span = f.span.start + offset..f.span.end + offset;
+                findings.push(f);
+            }
+        };
+        let Some(w) = workers else {
+            for (piece, offset) in pending {
+                apply(&piece, offset, engine.scan(&piece, ctx));
+            }
+            return;
+        };
+        let offsets: Vec<usize> = pending.iter().map(|(_, o)| *o).collect();
+        for (i, (piece, _)) in pending.into_iter().enumerate() {
+            w.jobs
+                .send((i, piece))
+                .expect("scan workers run until parallel() returns");
+        }
+        // Results arrive in any order; apply them in input order, while the
+        // workers go on with later pieces.
+        let mut ready: Vec<Option<(Vec<u8>, Vec<Finding>)>> =
+            offsets.iter().map(|_| None).collect();
+        let mut due = 0;
+        while due < offsets.len() {
+            let (i, piece, found) = w
+                .results
+                .recv()
+                .expect("scan workers run until parallel() returns");
+            match found {
+                Ok(found) => ready[i] = Some((piece, found)),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+            while let Some((piece, found)) = ready.get_mut(due).and_then(Option::take) {
+                apply(&piece, offsets[due], found);
+                due += 1;
+            }
+        }
     }
 
     fn record(&mut self, f: &Finding) {
-        let s = &mut self.summary;
-        s.findings += 1;
-        if f.action.replaces() {
-            s.replaced += 1;
-        }
-        s.max_action = s.max_action.max(f.action);
-        *s.by_rule.entry(f.rule_id.clone()).or_default() += 1;
+        record(&mut self.summary, f);
     }
 
     /// An open BEGIN block exceeded [`MAX_PEM`] without an END line.
     fn overflow(&mut self, out: &mut Vec<u8>, findings: &mut Vec<Finding>) -> usize {
+        self.flush(out, findings);
         let header_end = memchr::memchr(b'\n', &self.buf).map_or(self.buf.len(), |i| i + 1);
         let private = find(&self.buf[..header_end], b"PRIVATE KEY").is_some()
             || find(&self.buf[..header_end], b"PGP PRIVATE").is_some();
@@ -245,6 +408,15 @@ impl<'a> StreamRedactor<'a> {
         self.offset += keep_from;
         Some(keep_from)
     }
+}
+
+fn record(s: &mut StreamSummary, f: &Finding) {
+    s.findings += 1;
+    if f.action.replaces() {
+        s.replaced += 1;
+    }
+    s.max_action = s.max_action.max(f.action);
+    *s.by_rule.entry(f.rule_id.clone()).or_default() += 1;
 }
 
 /// Where to cut an over-long line: after the last whitespace, else hard.
@@ -357,6 +529,46 @@ mod tests {
         let input = key_block(5, false);
         let (out, _) = streamed(&e, input.as_bytes(), 16);
         assert!(!String::from_utf8_lossy(&out).contains("MIIabc"));
+    }
+
+    fn streamed_threads(
+        e: &Engine,
+        input: &[u8],
+        chunk: usize,
+        threads: usize,
+    ) -> (Vec<u8>, Vec<Finding>) {
+        let mut store = MemoryStore::new();
+        StreamRedactor::new(e, ScanContext::default(), &mut store).parallel(threads, |s| {
+            let (mut out, mut found) = (Vec::new(), Vec::new());
+            for c in input.chunks(chunk) {
+                found.extend(s.push(c, &mut out));
+            }
+            found.extend(s.close(&mut out).0);
+            (out, found)
+        })
+    }
+
+    #[test]
+    fn parallel_output_equals_single_threaded() {
+        let e = engine();
+        let mut input = String::new();
+        for i in 0..40_000 {
+            // Repeated values check that placeholder numbering stays in order.
+            input.push_str(&format!("line {i} key tk_{:012} and text\n", i % 977));
+            if i % 9000 == 0 {
+                input.push_str(&key_block(30, true));
+            }
+        }
+        input.push_str(&key_block(2000, true));
+        input.push_str("after tk_000000000001\n");
+        for (chunk, threads) in [(4 << 20, 4), (65536, 3), (1 << 20, 8)] {
+            // Same chunking: an oversized key's span depends on what was buffered.
+            let (want, want_f) = streamed_threads(&e, input.as_bytes(), chunk, 1);
+            let (got, got_f) = streamed_threads(&e, input.as_bytes(), chunk, threads);
+            assert!(got == want, "chunk {chunk} threads {threads}");
+            let spans = |f: &[Finding]| f.iter().map(|f| f.span.clone()).collect::<Vec<_>>();
+            assert_eq!(spans(&got_f), spans(&want_f));
+        }
     }
 
     #[test]

@@ -1,6 +1,5 @@
 //! `nymize [FILE]`: cleaned text to stdout, masked summary to stderr.
 
-use std::io::Read;
 use std::process::ExitCode;
 
 use nymize_core::{Action, Finding, StreamRedactor};
@@ -8,7 +7,7 @@ use serde::Serialize;
 
 use crate::args::{RedactArgs, StreamMode};
 use crate::error::{CliError, Result, code};
-use crate::io::{Input, Output, WHOLE_DOC_MAX};
+use crate::io::{Input, Output, WHOLE_DOC_MAX, pump};
 use crate::report::{JsonFinding, LineIndex, Tally, finding_line, location};
 use crate::session::{Session, VaultChoice, note};
 use crate::store::Store;
@@ -134,45 +133,29 @@ fn run_whole(s: &Session, a: &RedactArgs, input: &Input, store: &Store) -> Resul
 }
 
 fn run_stream(s: &Session, a: &RedactArgs, input: &Input, store: &Store) -> Result<Tally> {
-    let mut reader = input.reader()?;
     let mut out = Output::open(a.output.as_deref())?;
     let ctx = s.context(input.path());
     let mut st = store.clone();
-    let mut r = StreamRedactor::new(&s.engine, ctx, &mut st);
     let mut tally = Tally::default();
     let mut listed: Vec<(String, Finding)> = Vec::new();
-    let mut keep = |found: Vec<Finding>, tally: &mut Tally| {
-        for f in found {
-            tally.add(&f);
-            if listed.len() < STREAM_NOTES && (s.global.verbose || f.action == Action::Warn) {
-                listed.push((location(None, &f), f));
+    StreamRedactor::new(&s.engine, ctx, &mut st).parallel(s.global.threads(), |r| {
+        pump(input, r, |found, cleaned| {
+            // Placeholders are saved before the text that uses them is written.
+            store.flush()?;
+            for f in found {
+                tally.add(&f);
+                if listed.len() < STREAM_NOTES && (s.global.verbose || f.action == Action::Warn) {
+                    listed.push((location(None, &f), f));
+                }
             }
-        }
-    };
-    let mut buf = vec![0u8; 64 << 10];
-    let mut cleaned = Vec::with_capacity(64 << 10);
-    loop {
-        let n = match reader.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(CliError::io_on(input.name(), e)),
-        };
-        let found = r.push(&buf[..n], &mut cleaned);
-        // Placeholders are saved before the text that uses them is written.
-        store.flush()?;
-        keep(found, &mut tally);
-        if !cleaned.is_empty() {
-            out.write(&cleaned)?;
-            out.flush()?;
-            cleaned.clear();
-        }
-    }
-    let (found, _) = r.finish(&mut cleaned);
-    store.flush()?;
-    keep(found, &mut tally);
-    out.write(&cleaned)?;
-    out.flush()?;
+            if !cleaned.is_empty() {
+                out.write(cleaned)?;
+                out.flush()?;
+                cleaned.clear();
+            }
+            Ok(())
+        })
+    })?;
     summary(s, &tally, listed.iter().map(|(l, f)| (l.clone(), f)));
     if listed.len() == STREAM_NOTES && !s.global.quiet {
         note(&format!("  (only the first {STREAM_NOTES} are listed)"));

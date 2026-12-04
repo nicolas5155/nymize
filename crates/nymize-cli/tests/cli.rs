@@ -69,6 +69,55 @@ fn stream_and_whole_agree() {
 }
 
 #[test]
+fn threads_do_not_change_stream_output() {
+    let e = Env::new();
+    // About 1 MiB with distinct values, more than one batch for 3 threads.
+    let mut text = String::new();
+    for seed in 0..4000 {
+        text.push_str(
+            &expand(
+                "user {{gen:lower6}}@corp-mail.example.net from 93.184.{{gen:digits2}}.7\n\
+             export GITHUB_TOKEN=ghp_{{gen:alnum36}}\n\
+             ordinary log line number {{gen:digits4}} with nothing in it\n",
+                &mut Gen::new(seed % 1500),
+            )
+            .unwrap(),
+        );
+    }
+    e.write("big.txt", &text);
+    let one = e.run(
+        &[
+            "--no-vault",
+            "--threads",
+            "1",
+            "--stream",
+            "always",
+            "big.txt",
+        ],
+        None,
+    );
+    let three = e.run(
+        &["--no-vault", "--threads", "3", "--stream", "always"],
+        Some(&text),
+    );
+    assert_eq!(one.code, 0);
+    assert!(
+        one.stdout.matches('<').count() > 8000,
+        "values were not replaced"
+    );
+    assert!(one.stdout == three.stdout, "output differs with 3 threads");
+    assert_eq!(one.stderr, three.stderr);
+    let scan = |t: &str| {
+        e.run(&["scan", "--json", "--threads", t, "-"], Some(&text))
+            .stdout
+    };
+    assert!(
+        scan("1") == scan("3"),
+        "scan findings differ with 3 threads"
+    );
+}
+
+#[test]
 fn scan_text_json_and_exit_codes() {
     let e = Env::new();
     e.write("ticket.txt", &sample());

@@ -361,7 +361,19 @@ impl Engine {
         ctx: &ScanContext,
         store: &mut dyn PlaceholderStore,
     ) -> Redacted {
-        let findings = self.scan(input, ctx);
+        self.apply(input, self.scan(input, ctx), store)
+    }
+
+    /// Second half of [`Engine::redact`]: replaces `findings` (from
+    /// [`Engine::scan`] on the same `input`) with placeholders. Scanning
+    /// needs no store, so callers can scan pieces in parallel and apply them
+    /// in order, which keeps placeholder numbering deterministic.
+    pub fn apply(
+        &self,
+        input: &[u8],
+        findings: Vec<Finding>,
+        store: &mut dyn PlaceholderStore,
+    ) -> Redacted {
         let mut output = Vec::with_capacity(input.len());
         let mut last = 0;
         let mut replacements = Vec::with_capacity(findings.len());

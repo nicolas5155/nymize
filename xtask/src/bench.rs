@@ -79,12 +79,17 @@ pub fn run(args: &[String]) -> ExitCode {
         .find(|w| w[0] == "--mb")
         .and_then(|w| w[1].parse().ok())
         .unwrap_or(32);
+    let threads: usize = args
+        .windows(2)
+        .find(|w| w[0] == "--threads")
+        .and_then(|w| w[1].parse().ok())
+        .unwrap_or(1);
     if args.iter().any(|a| a == "--rss") {
         let max = args
             .windows(2)
             .find(|w| w[0] == "--max-rss-mib")
             .and_then(|w| w[1].parse().ok());
-        return rss(mb, max);
+        return rss(mb, max, threads);
     }
     if args.iter().any(|a| a == "--layers") {
         layers(mb, 200);
@@ -108,17 +113,23 @@ pub fn run(args: &[String]) -> ExitCode {
     ] {
         let input = generate(mb, every, 1);
         let mut store = MemoryStore::new();
-        let mut s = StreamRedactor::new(&engine, ScanContext::default(), &mut store);
-        let mut out = Vec::with_capacity(64 << 10);
         let t = Instant::now();
-        for c in input.chunks(64 << 10) {
-            s.push(c, &mut out);
-            out.clear();
-        }
-        let (_, sum) = s.finish(&mut out);
+        let sum = StreamRedactor::new(&engine, ScanContext::default(), &mut store).parallel(
+            threads,
+            |s| {
+                let mut out = Vec::with_capacity(64 << 10);
+                // With threads, feed batches that keep every thread busy (the
+                // CLI passes on whatever input is ready, up to the same size).
+                for c in input.chunks(s.batch_bytes()) {
+                    s.push(c, &mut out);
+                    out.clear();
+                }
+                s.close(&mut out).1
+            },
+        );
         let secs = t.elapsed().as_secs_f64();
         println!(
-            "{name}: {:.1} MiB in {:.2}s = {:.1} MiB/s, {} findings, {} replaced",
+            "{name}, {threads} thread(s): {:.1} MiB in {:.2}s = {:.1} MiB/s, {} findings, {} replaced",
             input.len() as f64 / (1 << 20) as f64,
             secs,
             input.len() as f64 / (1 << 20) as f64 / secs,
@@ -148,9 +159,9 @@ fn peak_rss_kib() -> Option<u64> {
     line.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// `cargo xtask bench-stream --rss --mb N`: streams N MiB generated on the
-/// fly (1 secret line / 50) and reports peak RSS. Linux only.
-fn rss(mb: usize, max_mib: Option<u64>) -> ExitCode {
+/// `cargo xtask bench-stream --rss --mb N [--threads T]`: streams N MiB
+/// generated on the fly (1 secret line / 50) and reports peak RSS. Linux only.
+fn rss(mb: usize, max_mib: Option<u64>, threads: usize) -> ExitCode {
     let engine = match crate::eval::build_engine() {
         Ok(e) => e,
         Err(e) => {
@@ -161,32 +172,35 @@ fn rss(mb: usize, max_mib: Option<u64>) -> ExitCode {
     let before = peak_rss_kib();
     let mut g = Gen::new(7);
     let mut store = NullStore;
-    let mut s = StreamRedactor::new(&engine, ScanContext::default(), &mut store);
-    let mut out = Vec::new();
-    let mut chunk = Vec::with_capacity(64 << 10);
     let (mut total, mut i) = (0usize, 0usize);
     let t = Instant::now();
-    while total < mb << 20 {
-        let tpl = if i.is_multiple_of(50) {
-            SECRET[i / 50 % SECRET.len()]
-        } else {
-            TYPICAL[i % TYPICAL.len()]
-        };
-        chunk.extend_from_slice(expand(tpl, &mut g).expect("templates are valid").as_bytes());
-        chunk.push(b'\n');
-        i += 1;
-        if chunk.len() >= 64 << 10 {
-            total += chunk.len();
-            s.push(&chunk, &mut out);
-            chunk.clear();
-            out.clear();
+    let r = StreamRedactor::new(&engine, ScanContext::default(), &mut store);
+    let sum = r.parallel(threads, |s| {
+        let feed = s.batch_bytes();
+        let mut out = Vec::new();
+        let mut chunk = Vec::with_capacity(feed);
+        while total < mb << 20 {
+            let tpl = if i.is_multiple_of(50) {
+                SECRET[i / 50 % SECRET.len()]
+            } else {
+                TYPICAL[i % TYPICAL.len()]
+            };
+            chunk.extend_from_slice(expand(tpl, &mut g).expect("templates are valid").as_bytes());
+            chunk.push(b'\n');
+            i += 1;
+            if chunk.len() >= feed {
+                total += chunk.len();
+                s.push(&chunk, &mut out);
+                chunk.clear();
+                out.clear();
+            }
         }
-    }
-    s.push(&chunk, &mut out);
-    let (_, sum) = s.finish(&mut out);
+        s.push(&chunk, &mut out);
+        s.close(&mut out).1
+    });
     let peak = peak_rss_kib();
     println!(
-        "streamed {} MiB in {:.1}s, {} findings; peak RSS {} KiB (engine loaded: {} KiB)",
+        "streamed {} MiB in {:.1}s with {threads} thread(s), {} findings; peak RSS {} KiB (engine loaded: {} KiB)",
         total >> 20,
         t.elapsed().as_secs_f64(),
         sum.findings,

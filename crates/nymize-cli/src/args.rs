@@ -84,6 +84,22 @@ pub struct Global {
     /// More detail on stderr (masked, like everything else).
     #[arg(short, long, global = true)]
     pub verbose: bool,
+
+    /// Threads for scanning streamed input (0: one per CPU, up to 4). The
+    /// output is the same for any number; each extra thread uses about
+    /// 5 MiB more memory.
+    #[arg(long, global = true, value_name = "N", default_value_t = 0)]
+    pub threads: usize,
+}
+
+impl Global {
+    /// `--threads`, with 0 resolved.
+    pub fn threads(&self) -> usize {
+        match self.threads {
+            0 => std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
+            n => n,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

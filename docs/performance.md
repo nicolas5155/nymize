@@ -1,29 +1,50 @@
 # Performance
 
-Measured with `cargo xtask bench-stream` (single thread, release build).
+Measured with `cargo xtask bench-stream` (release build) on a 4-vCPU VM, 2026-12-03.
 
-The nightly workflow (`.github/workflows/nightly.yml`) reports throughput and time per layer, and fails if streaming 1 GiB needs more than 32 MiB peak RSS (`bench-stream --rss --mb 1024 --max-rss-mib 32`) or if precision/recall on 50 corpus seeds regress.
+The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1 and 4 threads and the time per layer. It fails if streaming 1 GiB needs more than 32 MiB peak RSS with 1 thread or 40 MiB with 4, or if precision/recall on 50 corpus seeds regress.
 
-| | Plan target | M1 result |
-|---|---|---|
-| Streaming, typical logs | ≥ 50 MiB/s | ~24 MiB/s |
-| Streaming, secret-dense logs | ≥ 20 MiB/s | ~6 MiB/s |
-| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 17.5 MiB |
+## Streaming
 
-**Decision (2026-12-02):** the throughput targets are deferred past M1. The current speed is enough for the Claude Code hooks and interactive use. The time is spread over the keyword pre-check, rules whose keywords (`key`, `api`, `token`) occur on most lines, keyword-less PII rules, the key/value detector and the decoder; no single change closes the gap.
-
-Follow-up options:
-
-- Run chunks on several threads (likely reaches the targets on multi-core machines; the plan asked for single-threaded numbers).
-- A combined pre-filter for rules that run on every chunk.
-
-## Hook latency (2026-12-03)
-
-Release build, process start to exit, 30 runs each, no OS keychain (key file):
-
-| Hook | p50 | p95 | Target p95 |
+| | Plan target | 1 thread | 4 threads |
 |---|---|---|---|
-| UserPromptSubmit, 10 KB prompt, no findings | 38 ms | 52 ms | 60 ms |
-| PostToolUse, Bash output with 3 findings (vault write) | 53 ms | 62 ms | 60 ms |
+| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 37 MiB/s | 80 MiB/s |
+| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 8 MiB/s | 17 MiB/s |
+| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | 33 MiB |
 
-Most of this is start-up: loading the config and building the engine takes about 45 ms even for empty input (`nymize --version` takes 4 ms). Caching the built rule set is part of the deferred performance work above.
+M1 shipped with 24 and 6 MiB/s on 1 thread.
+
+`nymize` and `nymize scan` stream stdin and files over 8 MiB with one thread per CPU, up to 4 (`--threads N` to change it). Worker threads scan pieces of the stream, and the calling thread replaces them in order. Placeholders are numbered exactly as with one thread, so **the output is the same for any thread count** (tested). Threads exist only in the native CLI. The core crate scans on one thread on wasm32.
+
+Some notes on the numbers:
+- **Bench vs. CLI.** The bench measures the engine alone. Through the CLI, with generated 64 MiB logs, typical logs run at 31 MiB/s on 1 thread and 63 MiB/s on 4; dense logs run at 13 and 24 MiB/s.
+- **This VM's ceiling.** 4 independent single-thread processes together reach only about 2.3× one process, so 4 threads giving 2.1–2.2× is close to the limit. Machines with 4 real cores should scale better.
+- **Memory per thread.** Each extra thread costs about 5 MiB, mainly its own regex caches. Their size is bounded, so memory does not grow with the input. Use `--threads 1` when memory is tight.
+- **Vault size.** The RSS figures exclude the placeholder vault, which grows with the number of *unique* values. A secret-dense 64 MiB log has about 700k unique values.
+
+### What makes single-thread scanning fast
+
+- **Keyword pre-check:** one Aho-Corasick DFA over all rule keywords.
+  - A rule runs only on the lines around its keyword hits, and only once per line.
+  - Rules whose only keywords are one character long (`.`, `:`, `@`) skip the pre-check and scan the whole input.
+- **Rules without keywords** (cards, IBANs, phone numbers, national IDs) share one combined regex. Each rule runs only on the lines where that regex matches.
+- **Key/value detector:** runs only on lines that contain a key-name fragment (`pass`, `token`, `secret`, …).
+- **Lazy built-ins:** built-in regexes and allowlists are compiled the first time they are needed. User rules, and user overrides of built-in patterns, are compiled when the config loads, so errors show up at once.
+
+Where the time goes, single-threaded:
+- **Typical logs:** the keyword pre-check, the generic API-key rule, the IP rules, the key/value detector and the decoder, in similar parts.
+- **Secret-dense logs:** mostly regex matching and building the findings that really exist. Single-thread code can't get much faster here.
+
+## Start-up and hook latency
+
+`cargo xtask bench-stream --startup` shows the start-up phases: the engine is built in about 11–13 ms. Most of the 38 ms in M1 came from computing line numbers for every rule of the 100 KB gitleaks pack, which rescanned the file each time.
+
+Measured from process start to exit, 30 runs each, release build, no OS keychain (key file):
+
+| | M1 p50 / p95 | Now p50 / p95 | Target p95 |
+|---|---|---|---|
+| `nymize` on empty input | 39 / 52 ms | 15 / 27 ms | |
+| UserPromptSubmit, 10 KB prompt, no findings | 43 / 55 ms | 17 / 28 ms | 60 ms |
+| PostToolUse, Bash output with findings (vault write) | 53 / 62 ms | 35 / 40 ms | 60 ms |
+
+`nymize --version` takes 4 ms. Hooks scan small inputs in one piece and use one thread.

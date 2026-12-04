@@ -1,6 +1,5 @@
 //! `nymize scan [FILE…]`: findings only.
 
-use std::io::Read;
 use std::process::ExitCode;
 
 use nymize_core::{Finding, MemoryStore, StreamRedactor};
@@ -8,7 +7,7 @@ use serde::Serialize;
 
 use crate::args::ScanArgs;
 use crate::error::{CliError, Result, code};
-use crate::io::{Input, Output, WHOLE_DOC_MAX};
+use crate::io::{Input, Output, WHOLE_DOC_MAX, pump};
 use crate::report::{JsonFinding, LineIndex, Tally, finding_line, location};
 use crate::session::{Session, note};
 
@@ -38,22 +37,14 @@ fn scan_one(s: &Session, input: &Input) -> Result<Scanned> {
     // Large file or stdin: stream with a throwaway store (scan never writes
     // to the vault).
     let mut store = MemoryStore::new();
-    let mut r = StreamRedactor::new(&s.engine, ctx, &mut store);
-    let mut reader = input.reader()?;
-    let mut buf = vec![0u8; 64 << 10];
-    let mut sink = Vec::new();
     let mut findings = Vec::new();
-    loop {
-        let n = match reader.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(CliError::io_on(input.name(), e)),
-        };
-        findings.extend(r.push(&buf[..n], &mut sink));
-        sink.clear();
-    }
-    findings.extend(r.finish(&mut sink).0);
+    StreamRedactor::new(&s.engine, ctx, &mut store).parallel(s.global.threads(), |r| {
+        pump(input, r, |found, cleaned| {
+            findings.extend(found);
+            cleaned.clear();
+            Ok(())
+        })
+    })?;
     Ok(Scanned {
         name,
         text: None,

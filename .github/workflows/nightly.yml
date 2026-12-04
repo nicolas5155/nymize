@@ -17,12 +17,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Throughput (report only; targets in docs/performance.md)
-        run: cargo run --release -p xtask -- bench-stream --mb 64 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Throughput, 1 and 4 threads (report only; targets in docs/performance.md)
+        run: |
+          cargo run --release -p xtask -- bench-stream --mb 64 | tee -a "$GITHUB_STEP_SUMMARY"
+          cargo run --release -p xtask -- bench-stream --mb 64 --threads 4 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Time per detection layer (report only)
         run: cargo run --release -p xtask -- bench-stream --layers --mb 16
-      - name: Constant memory on 1 GiB (gate, 32 MiB)
-        run: cargo run --release -p xtask -- bench-stream --rss --mb 1024 --max-rss-mib 32 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Constant memory on 1 GiB (gates, 32 MiB with 1 thread, 40 MiB with 4)
+        run: |
+          cargo run --release -p xtask -- bench-stream --rss --mb 1024 --max-rss-mib 32 | tee -a "$GITHUB_STEP_SUMMARY"
+          cargo run --release -p xtask -- bench-stream --rss --mb 1024 --threads 4 --max-rss-mib 40 | tee -a "$GITHUB_STEP_SUMMARY"
 
   detection:
     runs-on: ubuntu-latest

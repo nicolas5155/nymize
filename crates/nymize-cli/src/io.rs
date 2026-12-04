@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
+use nymize_core::{Finding, StreamRedactor};
+
 use crate::error::{CliError, Result};
 
 /// Documents up to this size are redacted whole; larger files stream.
@@ -73,7 +75,7 @@ impl Input {
         }
     }
 
-    pub fn reader(&self) -> Result<Box<dyn Read>> {
+    pub fn reader(&self) -> Result<Box<dyn Read + Send>> {
         match self {
             Input::Stdin => Ok(Box::new(std::io::stdin())),
             Input::File(p) => {
@@ -145,4 +147,75 @@ pub fn print_json(v: &impl serde::Serialize) -> Result<()> {
     let mut s = serde_json::to_string_pretty(v).map_err(|e| CliError::io(format!("json: {e}")))?;
     s.push('\n');
     print(&s)
+}
+
+const READ_BLOCK: usize = 64 << 10;
+
+/// Streams `input` through `r` to the end and closes it. `each` gets the
+/// findings and cleaned output of every push (it should take the output).
+/// Input is read ahead on another thread; each push gets whatever input is
+/// ready, up to [`StreamRedactor::batch_bytes`], so threads have work and
+/// `tail -f` output still appears line by line.
+pub fn pump(
+    input: &Input,
+    r: &mut StreamRedactor<'_>,
+    mut each: impl FnMut(Vec<Finding>, &mut Vec<u8>) -> Result<()>,
+) -> Result<()> {
+    use std::sync::mpsc::TryRecvError;
+
+    let batch = r.batch_bytes().max(READ_BLOCK);
+    let blocks = read_ahead(input.reader()?, batch / READ_BLOCK);
+    let block = |b: std::io::Result<Vec<u8>>| b.map_err(|e| CliError::io_on(input.name(), e));
+    let mut data = Vec::with_capacity(batch);
+    let mut cleaned = Vec::with_capacity(batch);
+    let mut done = false;
+    while !done {
+        // Wait for the next input, then take whatever else is ready.
+        match blocks.recv() {
+            Ok(b) => data.extend_from_slice(&block(b)?),
+            Err(_) => break,
+        }
+        while data.len() < batch {
+            match blocks.try_recv() {
+                Ok(b) => data.extend_from_slice(&block(b)?),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    done = true;
+                    break;
+                }
+            }
+        }
+        let found = r.push(&data, &mut cleaned);
+        data.clear();
+        each(found, &mut cleaned)?;
+    }
+    let (found, _) = r.close(&mut cleaned);
+    each(found, &mut cleaned)
+}
+
+/// Reads `reader` on its own thread, so input keeps arriving while the
+/// previous batch is scanned. The queue holds `depth` blocks of up to
+/// [`READ_BLOCK`] bytes, which bounds memory. The thread ends at EOF, on the
+/// first error (sent as the last item), or when the receiver is gone.
+fn read_ahead(
+    mut reader: Box<dyn Read + Send>,
+    depth: usize,
+) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(depth);
+    std::thread::spawn(move || {
+        let mut buf = vec![0u8; READ_BLOCK];
+        loop {
+            let item = match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => Ok(buf[..n].to_vec()),
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => Err(e),
+            };
+            let stop = item.is_err();
+            if tx.send(item).is_err() || stop {
+                break;
+            }
+        }
+    });
+    rx
 }
