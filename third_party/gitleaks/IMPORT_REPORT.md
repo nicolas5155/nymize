@@ -15,8 +15,9 @@ Imported **221** of 222 rules.
 
 - `gitleaks.pkcs12-file`: path-only rule (detects files by name, not content)
 
-## Notes (24)
+## Notes (25)
 
+- 101 rules: leading `[\w.-]{0,50}?` dropped (same secrets, faster; see `xtask/src/gitleaks.rs`)
 - global allowlist: 25 path regexes not imported (path-based safe lists use globs)
 - `gitleaks.atlassian-api-token`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.curl-auth-header`: 8 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks

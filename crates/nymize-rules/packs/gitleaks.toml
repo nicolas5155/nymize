@@ -30,7 +30,7 @@ id = "gitleaks.adafruit-api-key"
 description = '''Identified a potential Adafruit API Key, which could lead to unauthorized access to Adafruit services and sensitive data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:adafruit)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:adafruit)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''adafruit''']
 
@@ -39,7 +39,7 @@ id = "gitleaks.adobe-client-id"
 description = '''Detected a pattern that resembles an Adobe OAuth Web Client ID, posing a risk of compromised Adobe integrations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:adobe)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:adobe)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''adobe''']
 min_entropy = 2.0
@@ -67,7 +67,7 @@ id = "gitleaks.airtable-api-key"
 description = '''Uncovered a possible Airtable API Key, potentially compromising database access and leading to data leakage or alteration.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:airtable)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{17})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:airtable)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{17})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''airtable''']
 
@@ -85,7 +85,7 @@ id = "gitleaks.algolia-api-key"
 description = '''Identified an Algolia API Key, which could result in unauthorized search operations and data exposure on Algolia-managed platforms.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:algolia)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:algolia)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''algolia''']
 
@@ -104,7 +104,7 @@ id = "gitleaks.alibaba-secret-key"
 description = '''Discovered a potential Alibaba Cloud Secret Key, potentially allowing unauthorized operations and data access within Alibaba Cloud.'''
 category = "cloud"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:alibaba)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:alibaba)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''alibaba''']
 min_entropy = 2.0
@@ -150,7 +150,7 @@ id = "gitleaks.asana-client-id"
 description = '''Discovered a potential Asana Client ID, risking unauthorized access to Asana projects and sensitive task information.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:asana)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:asana)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''asana''']
 
@@ -159,7 +159,7 @@ id = "gitleaks.asana-client-secret"
 description = '''Identified an Asana Client Secret, which could lead to compromised project management integrity and unauthorized access.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:asana)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:asana)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''asana''']
 
@@ -168,7 +168,7 @@ id = "gitleaks.atlassian-api-token"
 description = '''Detected an Atlassian API token, posing a threat to project management and collaboration tool security and data confidentiality.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:(?-i:ATLASSIAN|[Aa]tlassian)|(?-i:CONFLUENCE|[Cc]onfluence)|(?-i:JIRA|[Jj]ira))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20}[a-f0-9]{4})(?:[\x60'"\s;]|\\[nr]|$)|\b(ATATT3[A-Za-z0-9_\-=]{186})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:(?-i:ATLASSIAN|[Aa]tlassian)|(?-i:CONFLUENCE|[Cc]onfluence)|(?-i:JIRA|[Jj]ira))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20}[a-f0-9]{4})(?:[\x60'"\s;]|\\[nr]|$)|\b(ATATT3[A-Za-z0-9_\-=]{186})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = [
   '''atlassian''',
@@ -243,7 +243,7 @@ id = "gitleaks.beamer-api-token"
 description = '''Detected a Beamer API token, potentially compromising content management and exposing sensitive notifications and updates.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:beamer)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(b_[a-z0-9=_\-]{44})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:beamer)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(b_[a-z0-9=_\-]{44})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''beamer''']
 
@@ -252,7 +252,7 @@ id = "gitleaks.bitbucket-client-id"
 description = '''Discovered a potential Bitbucket Client ID, risking unauthorized repository access and potential codebase exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:bitbucket)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:bitbucket)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''bitbucket''']
 
@@ -261,7 +261,7 @@ id = "gitleaks.bitbucket-client-secret"
 description = '''Discovered a potential Bitbucket Client Secret, posing a risk of compromised code repositories and unauthorized access.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:bitbucket)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:bitbucket)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''bitbucket''']
 
@@ -270,7 +270,7 @@ id = "gitleaks.bittrex-access-key"
 description = '''Identified a Bittrex Access Key, which could lead to unauthorized access to cryptocurrency trading accounts and financial loss.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:bittrex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:bittrex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''bittrex''']
 
@@ -279,7 +279,7 @@ id = "gitleaks.bittrex-secret-key"
 description = '''Detected a Bittrex Secret Key, potentially compromising cryptocurrency transactions and financial security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:bittrex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:bittrex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''bittrex''']
 
@@ -288,7 +288,7 @@ id = "gitleaks.cisco-meraki-api-key"
 description = '''Cisco Meraki is a cloud-managed IT solution that provides networking, security, and device management through an easy-to-use interface.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)[\w.-]{0,50}?(?i:[\w.-]{0,50}?(?:(?-i:[Mm]eraki|MERAKI))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i:[\w.-]{0,50}?(?:(?-i:[Mm]eraki|MERAKI))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''meraki''']
 min_entropy = 3.0
@@ -317,7 +317,7 @@ id = "gitleaks.cloudflare-api-key"
 description = '''Detected a Cloudflare API Key, potentially compromising cloud application deployments and operational security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:cloudflare)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:cloudflare)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''cloudflare''']
 min_entropy = 2.0
@@ -327,7 +327,7 @@ id = "gitleaks.cloudflare-global-api-key"
 description = '''Detected a Cloudflare Global API Key, potentially compromising cloud application deployments and operational security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:cloudflare)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{37})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:cloudflare)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{37})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''cloudflare''']
 min_entropy = 2.0
@@ -347,7 +347,7 @@ id = "gitleaks.codecov-access-token"
 description = '''Found a pattern resembling a Codecov Access Token, posing a risk of unauthorized access to code coverage reports and sensitive data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:codecov)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:codecov)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''codecov''']
 
@@ -356,7 +356,7 @@ id = "gitleaks.cohere-api-token"
 description = '''Identified a Cohere Token, posing a risk of unauthorized access to AI services and data manipulation.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)[\w.-]{0,50}?(?i:[\w.-]{0,50}?(?:cohere|CO_API_KEY)(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-zA-Z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i:[\w.-]{0,50}?(?:cohere|CO_API_KEY)(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-zA-Z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''cohere''', '''co_api_key''']
 min_entropy = 4.0
@@ -366,7 +366,7 @@ id = "gitleaks.coinbase-access-token"
 description = '''Detected a Coinbase Access Token, posing a risk of unauthorized access to cryptocurrency accounts and financial transactions.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:coinbase)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:coinbase)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''coinbase''']
 
@@ -375,7 +375,7 @@ id = "gitleaks.confluent-access-token"
 description = '''Identified a Confluent Access Token, which could compromise access to streaming data platforms and sensitive data flow.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:confluent)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:confluent)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''confluent''']
 
@@ -384,7 +384,7 @@ id = "gitleaks.confluent-secret-key"
 description = '''Found a Confluent Secret Key, potentially risking unauthorized operations and data access within Confluent services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:confluent)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:confluent)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''confluent''']
 
@@ -393,7 +393,7 @@ id = "gitleaks.contentful-delivery-api-token"
 description = '''Discovered a Contentful delivery API token, posing a risk to content management systems and data integrity.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:contentful)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{43})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:contentful)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{43})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''contentful''']
 
@@ -432,7 +432,7 @@ id = "gitleaks.datadog-access-token"
 description = '''Detected a Datadog Access Token, potentially risking monitoring and analytics data exposure and manipulation.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:datadog)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:datadog)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''datadog''']
 
@@ -441,7 +441,7 @@ id = "gitleaks.defined-networking-api-token"
 description = '''Identified a Defined Networking API token, which could lead to unauthorized network operations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:dnkey)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(dnkey-[a-z0-9=_\-]{26}-[a-z0-9=_\-]{52})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:dnkey)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(dnkey-[a-z0-9=_\-]{26}-[a-z0-9=_\-]{52})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''dnkey''']
 
@@ -479,7 +479,7 @@ id = "gitleaks.discord-api-token"
 description = '''Detected a Discord API key, potentially compromising communication channels and user data privacy on Discord.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''discord''']
 
@@ -488,7 +488,7 @@ id = "gitleaks.discord-client-id"
 description = '''Identified a Discord client ID, which may lead to unauthorized integrations and data exposure in Discord applications.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{18})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{18})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''discord''']
 min_entropy = 2.0
@@ -498,7 +498,7 @@ id = "gitleaks.discord-client-secret"
 description = '''Discovered a potential Discord client secret, risking compromised Discord bot integrations and data leaks.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:discord)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''discord''']
 min_entropy = 2.0
@@ -517,7 +517,7 @@ id = "gitleaks.droneci-access-token"
 description = '''Detected a Droneci Access Token, potentially compromising continuous integration and deployment workflows.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:droneci)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:droneci)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''droneci''']
 
@@ -526,7 +526,7 @@ id = "gitleaks.dropbox-api-token"
 description = '''Identified a Dropbox API secret, which could lead to unauthorized file access and data breaches in Dropbox storage.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{15})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{15})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''dropbox''']
 
@@ -535,7 +535,7 @@ id = "gitleaks.dropbox-long-lived-api-token"
 description = '''Found a Dropbox long-lived API token, risking prolonged unauthorized access to cloud storage and sensitive data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{11}(AAAAAAAAAA)[a-z0-9\-_=]{43})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{11}(AAAAAAAAAA)[a-z0-9\-_=]{43})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''dropbox''']
 
@@ -544,7 +544,7 @@ id = "gitleaks.dropbox-short-lived-api-token"
 description = '''Discovered a Dropbox short-lived API token, posing a risk of temporary but potentially harmful data access and manipulation.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(sl\.[a-z0-9\-=_]{135})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:dropbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(sl\.[a-z0-9\-=_]{135})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''dropbox''']
 
@@ -589,7 +589,7 @@ id = "gitleaks.etsy-access-token"
 description = '''Found an Etsy Access Token, potentially compromising Etsy shop management and customer data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:(?-i:ETSY|[Ee]tsy))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:(?-i:ETSY|[Ee]tsy))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''etsy''']
 min_entropy = 3.0
@@ -619,7 +619,7 @@ id = "gitleaks.facebook-secret"
 description = '''Discovered a Facebook Application secret, posing a risk of unauthorized access to Facebook accounts and personal data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:facebook)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:facebook)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''facebook''']
 min_entropy = 3.0
@@ -629,7 +629,7 @@ id = "gitleaks.fastly-api-token"
 description = '''Uncovered a Fastly API key, which may compromise CDN and edge cloud services, leading to content delivery and security issues.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:fastly)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:fastly)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''fastly''']
 
@@ -638,7 +638,7 @@ id = "gitleaks.finicity-api-token"
 description = '''Detected a Finicity API token, potentially risking financial data access and unauthorized financial operations.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:finicity)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:finicity)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''finicity''']
 
@@ -647,7 +647,7 @@ id = "gitleaks.finicity-client-secret"
 description = '''Identified a Finicity Client Secret, which could lead to compromised financial service integrations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:finicity)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:finicity)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''finicity''']
 
@@ -656,7 +656,7 @@ id = "gitleaks.finnhub-access-token"
 description = '''Found a Finnhub Access Token, risking unauthorized access to financial market data and analytics.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:finnhub)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:finnhub)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''finnhub''']
 
@@ -665,7 +665,7 @@ id = "gitleaks.flickr-access-token"
 description = '''Discovered a Flickr Access Token, posing a risk of unauthorized photo management and potential data leakage.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:flickr)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:flickr)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''flickr''']
 
@@ -728,7 +728,7 @@ id = "gitleaks.freshbooks-access-token"
 description = '''Discovered a Freshbooks Access Token, posing a risk to accounting software access and sensitive financial data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:freshbooks)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:freshbooks)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''freshbooks''']
 
@@ -748,7 +748,7 @@ description = '''Detected a Generic API Key, potentially exposing access to vari
 category = "secret"
 severity = "medium"
 confidence = "medium"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|secret|token)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([\w.=-]{10,150}|[a-z0-9][a-z0-9+/]{11,}={0,3})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:access|auth|(?-i:[Aa]pi|API)|credential|creds|key|passw(?:or)?d|secret|token)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([\w.=-]{10,150}|[a-z0-9][a-z0-9+/]{11,}={0,3})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = [
   '''access''',
@@ -949,7 +949,7 @@ id = "gitleaks.gitter-access-token"
 description = '''Uncovered a Gitter Access Token, which may lead to unauthorized access to chat and communication services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:gitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:gitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''gitter''']
 
@@ -958,7 +958,7 @@ id = "gitleaks.gocardless-api-token"
 description = '''Detected a GoCardless API token, potentially risking unauthorized direct debit payment operations and financial data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:gocardless)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(live_(?i)[a-z0-9\-_=]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:gocardless)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(live_(?i)[a-z0-9\-_=]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''live_''', '''gocardless''']
 
@@ -1014,7 +1014,7 @@ id = "gitleaks.hashicorp-tf-password"
 description = '''Identified a HashiCorp Terraform password field, risking unauthorized infrastructure configuration and security breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:administrator_login_password|password)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}("[a-z0-9=_\-]{8,20}")(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:administrator_login_password|password)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}("[a-z0-9=_\-]{8,20}")(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''administrator_login_password''', '''password''']
 min_entropy = 2.0
@@ -1024,7 +1024,7 @@ id = "gitleaks.heroku-api-key"
 description = '''Detected a Heroku API Key, potentially compromising cloud application deployments and operational security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:heroku)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:heroku)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''heroku''']
 
@@ -1043,7 +1043,7 @@ id = "gitleaks.hubspot-api-key"
 description = '''Found a HubSpot API Token, posing a risk to CRM data integrity and unauthorized marketing operations.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:hubspot)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:hubspot)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''hubspot''']
 
@@ -1082,7 +1082,7 @@ id = "gitleaks.intercom-api-key"
 description = '''Identified an Intercom API Token, which could compromise customer communication channels and data privacy.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:intercom)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{60})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:intercom)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{60})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''intercom''']
 
@@ -1101,7 +1101,7 @@ id = "gitleaks.jfrog-api-key"
 description = '''Found a JFrog API Key, posing a risk of unauthorized access to software artifact repositories and build pipelines.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:jfrog|artifactory|bintray|xray)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{73})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:jfrog|artifactory|bintray|xray)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{73})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = [
   '''jfrog''',
@@ -1115,7 +1115,7 @@ id = "gitleaks.jfrog-identity-token"
 description = '''Discovered a JFrog Identity Token, potentially compromising access to JFrog services and sensitive software artifacts.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:jfrog|artifactory|bintray|xray)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:jfrog|artifactory|bintray|xray)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = [
   '''jfrog''',
@@ -1149,7 +1149,7 @@ id = "gitleaks.kraken-access-token"
 description = '''Identified a Kraken Access Token, potentially compromising cryptocurrency trading accounts and financial security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:kraken)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9\/=_\+\-]{80,90})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:kraken)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9\/=_\+\-]{80,90})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''kraken''']
 
@@ -1167,7 +1167,7 @@ id = "gitleaks.kucoin-access-token"
 description = '''Found a Kucoin Access Token, risking unauthorized access to cryptocurrency exchange services and transactions.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:kucoin)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:kucoin)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''kucoin''']
 
@@ -1176,7 +1176,7 @@ id = "gitleaks.kucoin-secret-key"
 description = '''Discovered a Kucoin Secret Key, which could lead to compromised cryptocurrency operations and financial data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:kucoin)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:kucoin)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''kucoin''']
 
@@ -1185,7 +1185,7 @@ id = "gitleaks.launchdarkly-access-token"
 description = '''Uncovered a Launchdarkly Access Token, potentially compromising feature flag management and application functionality.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:launchdarkly)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:launchdarkly)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''launchdarkly''']
 
@@ -1203,7 +1203,7 @@ id = "gitleaks.linear-client-secret"
 description = '''Identified a Linear Client Secret, which may compromise secure integrations and sensitive project management data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:linear)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:linear)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''linear''']
 min_entropy = 2.0
@@ -1213,7 +1213,7 @@ id = "gitleaks.linkedin-client-id"
 description = '''Found a LinkedIn Client ID, risking unauthorized access to LinkedIn integrations and professional data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:linked[_-]?in)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{14})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:linked[_-]?in)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{14})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''linkedin''', '''linked_in''', '''linked-in''']
 min_entropy = 2.0
@@ -1223,7 +1223,7 @@ id = "gitleaks.linkedin-client-secret"
 description = '''Discovered a LinkedIn Client secret, potentially compromising LinkedIn application integrations and user data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:linked[_-]?in)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:linked[_-]?in)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{16})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''linkedin''', '''linked_in''', '''linked-in''']
 min_entropy = 2.0
@@ -1233,7 +1233,7 @@ id = "gitleaks.lob-api-key"
 description = '''Uncovered a Lob API Key, which could lead to unauthorized access to mailing and address verification services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:lob)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((live|test)_[a-f0-9]{35})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:lob)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((live|test)_[a-f0-9]{35})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''test_''', '''live_''']
 
@@ -1242,7 +1242,7 @@ id = "gitleaks.lob-pub-api-key"
 description = '''Detected a Lob Publishable API Key, posing a risk of exposing mail and print service integrations.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:lob)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((test|live)_pub_[a-f0-9]{31})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:lob)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((test|live)_pub_[a-f0-9]{31})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''test_pub''', '''live_pub''', '''_pub''']
 
@@ -1251,7 +1251,7 @@ id = "gitleaks.looker-client-id"
 description = '''Found a Looker Client ID, risking unauthorized access to a Looker account and exposing sensitive data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:looker)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:looker)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{20})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''looker''']
 
@@ -1260,7 +1260,7 @@ id = "gitleaks.looker-client-secret"
 description = '''Found a Looker Client Secret, risking unauthorized access to a Looker account and exposing sensitive data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:looker)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:looker)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''looker''']
 
@@ -1269,7 +1269,7 @@ id = "gitleaks.mailchimp-api-key"
 description = '''Identified a Mailchimp API key, potentially compromising email marketing campaigns and subscriber data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:MailchimpSDK.initialize|mailchimp)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32}-us\d\d)(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:MailchimpSDK.initialize|mailchimp)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{32}-us\d\d)(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mailchimp''']
 
@@ -1278,7 +1278,7 @@ id = "gitleaks.mailgun-private-api-token"
 description = '''Found a Mailgun private API token, risking unauthorized email service operations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(key-[a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(key-[a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mailgun''']
 
@@ -1287,7 +1287,7 @@ id = "gitleaks.mailgun-pub-key"
 description = '''Discovered a Mailgun public validation key, which could expose email verification processes and associated data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(pubkey-[a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(pubkey-[a-f0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mailgun''']
 
@@ -1296,7 +1296,7 @@ id = "gitleaks.mailgun-signing-key"
 description = '''Uncovered a Mailgun webhook signing key, potentially compromising email automation and data integrity.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-h0-9]{32}-[a-h0-9]{8}-[a-h0-9]{8})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:mailgun)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-h0-9]{32}-[a-h0-9]{8}-[a-h0-9]{8})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mailgun''']
 
@@ -1305,7 +1305,7 @@ id = "gitleaks.mapbox-api-token"
 description = '''Detected a MapBox API token, posing a risk to geospatial services and sensitive location data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:mapbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(pk\.[a-z0-9]{60}\.[a-z0-9]{22})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:mapbox)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(pk\.[a-z0-9]{60}\.[a-z0-9]{22})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mapbox''']
 
@@ -1314,7 +1314,7 @@ id = "gitleaks.mattermost-access-token"
 description = '''Identified a Mattermost Access Token, which may compromise team communication channels and data privacy.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:mattermost)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{26})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:mattermost)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{26})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''mattermost''']
 
@@ -1333,7 +1333,7 @@ id = "gitleaks.messagebird-api-token"
 description = '''Found a MessageBird API token, risking unauthorized access to communication platforms and message data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:message[_-]?bird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{25})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:message[_-]?bird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{25})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''messagebird''', '''message-bird''', '''message_bird''']
 
@@ -1342,7 +1342,7 @@ id = "gitleaks.messagebird-client-id"
 description = '''Discovered a MessageBird client ID, potentially compromising API integrations and sensitive communication data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:message[_-]?bird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:message[_-]?bird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''messagebird''', '''message-bird''', '''message_bird''']
 
@@ -1360,7 +1360,7 @@ id = "gitleaks.netlify-access-token"
 description = '''Detected a Netlify Access Token, potentially compromising web hosting services and site management.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:netlify)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{40,46})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:netlify)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{40,46})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''netlify''']
 
@@ -1369,7 +1369,7 @@ id = "gitleaks.new-relic-browser-api-token"
 description = '''Identified a New Relic ingest browser API token, risking unauthorized access to application performance data and analytics.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRJS-[a-f0-9]{19})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRJS-[a-f0-9]{19})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''nrjs-''']
 
@@ -1378,7 +1378,7 @@ id = "gitleaks.new-relic-insert-key"
 description = '''Discovered a New Relic insight insert key, compromising data injection into the platform.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRII-[a-z0-9-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRII-[a-z0-9-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''nrii-''']
 
@@ -1387,7 +1387,7 @@ id = "gitleaks.new-relic-user-api-id"
 description = '''Found a New Relic user API ID, posing a risk to application monitoring services and data integrity.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''new-relic''', '''newrelic''', '''new_relic''']
 
@@ -1396,7 +1396,7 @@ id = "gitleaks.new-relic-user-api-key"
 description = '''Discovered a New Relic user API Key, which could lead to compromised application insights and performance monitoring.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRAK-[a-z0-9]{27})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:new-relic|newrelic|new_relic)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(NRAK-[a-z0-9]{27})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''nrak''']
 
@@ -1435,7 +1435,7 @@ id = "gitleaks.nytimes-access-token"
 description = '''Detected a Nytimes Access Token, risking unauthorized access to New York Times APIs and content services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:nytimes|new-york-times,|newyorktimes)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:nytimes|new-york-times,|newyorktimes)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9=_\-]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''nytimes''', '''new-york-times''', '''newyorktimes''']
 
@@ -1454,7 +1454,7 @@ id = "gitleaks.okta-access-token"
 description = '''Identified an Okta Access Token, which may compromise identity management services and user authentication data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)[\w.-]{0,50}?(?i:[\w.-]{0,50}?(?:(?-i:[Oo]kta|OKTA))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(00[\w=\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i:[\w.-]{0,50}?(?:(?-i:[Oo]kta|OKTA))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(00[\w=\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''okta''']
 min_entropy = 4.0
@@ -1494,7 +1494,7 @@ id = "gitleaks.plaid-api-token"
 description = '''Discovered a Plaid API Token, potentially compromising financial data aggregation and banking services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(access-(?:sandbox|development|production)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(access-(?:sandbox|development|production)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''plaid''']
 
@@ -1503,7 +1503,7 @@ id = "gitleaks.plaid-client-id"
 description = '''Uncovered a Plaid Client ID, which could lead to unauthorized financial service integrations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{24})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''plaid''']
 min_entropy = 3.5
@@ -1513,7 +1513,7 @@ id = "gitleaks.plaid-secret-key"
 description = '''Detected a Plaid Secret key, risking unauthorized access to financial accounts and sensitive transaction data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:plaid)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''plaid''']
 min_entropy = 3.5
@@ -1581,7 +1581,7 @@ id = "gitleaks.privateai-api-token"
 description = '''Identified a PrivateAI Token, posing a risk of unauthorized access to AI services and data manipulation.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)[\w.-]{0,50}?(?i:[\w.-]{0,50}?(?:private[_-]?ai)(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i:[\w.-]{0,50}?(?:private[_-]?ai)(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''privateai''', '''private_ai''', '''private-ai''']
 min_entropy = 3.0
@@ -1610,7 +1610,7 @@ id = "gitleaks.rapidapi-access-token"
 description = '''Uncovered a RapidAPI Access Token, which could lead to unauthorized access to various APIs and data services.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:rapidapi)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{50})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:rapidapi)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9_-]{50})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''rapidapi''']
 
@@ -1649,7 +1649,7 @@ id = "gitleaks.sendbird-access-id"
 description = '''Discovered a Sendbird Access ID, which could compromise chat and messaging platform integrations.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:sendbird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:sendbird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''sendbird''']
 
@@ -1658,7 +1658,7 @@ id = "gitleaks.sendbird-access-token"
 description = '''Uncovered a Sendbird Access Token, potentially risking unauthorized access to communication services and user data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:sendbird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:sendbird)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''sendbird''']
 
@@ -1687,7 +1687,7 @@ id = "gitleaks.sentry-access-token"
 description = '''Found a Sentry.io Access Token (old format), risking unauthorized access to error tracking services and sensitive application data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:sentry)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:sentry)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''sentry''']
 min_entropy = 3.0
@@ -1792,7 +1792,7 @@ id = "gitleaks.sidekiq-secret"
 description = '''Discovered a Sidekiq Secret, which could lead to compromised background job processing and application data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:BUNDLE_ENTERPRISE__CONTRIBSYS__COM|BUNDLE_GEMS__CONTRIBSYS__COM)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{8}:[a-f0-9]{8})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:BUNDLE_ENTERPRISE__CONTRIBSYS__COM|BUNDLE_GEMS__CONTRIBSYS__COM)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-f0-9]{8}:[a-f0-9]{8})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''bundle_enterprise__contribsys__com''', '''bundle_gems__contribsys__com''']
 
@@ -1890,7 +1890,7 @@ id = "gitleaks.snyk-api-token"
 description = '''Uncovered a Snyk API token, potentially compromising software vulnerability scanning and code security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:snyk[_.-]?(?:(?:api|oauth)[_.-]?)?(?:key|token))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:snyk[_.-]?(?:(?:api|oauth)[_.-]?)?(?:key|token))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''snyk''']
 
@@ -1899,7 +1899,7 @@ id = "gitleaks.sonar-api-token"
 description = '''Uncovered a Sonar API token, potentially compromising software vulnerability scanning and code security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:sonar[_.-]?(login|token))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((?:squ_|sqp_|sqa_)?[a-z0-9=_\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:sonar[_.-]?(login|token))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}((?:squ_|sqp_|sqa_)?[a-z0-9=_\-]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 2
 keywords = ['''sonar''']
 
@@ -1928,7 +1928,7 @@ id = "gitleaks.squarespace-access-token"
 description = '''Identified a Squarespace Access Token, which may compromise website management and content control on Squarespace.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:squarespace)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:squarespace)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''squarespace''']
 
@@ -1954,7 +1954,7 @@ id = "gitleaks.sumologic-access-id"
 description = '''Discovered a SumoLogic Access ID, potentially compromising log management services and data analytics integrity.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)[\w.-]{0,50}?(?i:[\w.-]{0,50}?(?:(?-i:[Ss]umo|SUMO))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(su[a-zA-Z0-9]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i:[\w.-]{0,50}?(?:(?-i:[Ss]umo|SUMO))(?:[ \t\w.-]{0,20})[\s'"]{0,3})(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(su[a-zA-Z0-9]{12})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''sumo''']
 min_entropy = 3.0
@@ -1964,7 +1964,7 @@ id = "gitleaks.sumologic-access-token"
 description = '''Uncovered a SumoLogic Access Token, which could lead to unauthorized access to log data and analytics insights.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:(?-i:[Ss]umo|SUMO))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:(?-i:[Ss]umo|SUMO))(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{64})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''sumo''']
 min_entropy = 3.0
@@ -1974,7 +1974,7 @@ id = "gitleaks.telegram-bot-api-token"
 description = '''Detected a Telegram Bot API Token, risking unauthorized bot operations and message interception on Telegram.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:telegr)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{5,16}:(?-i:A)[a-z0-9_\-]{34})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:telegr)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{5,16}:(?-i:A)[a-z0-9_\-]{34})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''telegr''']
 
@@ -1983,7 +1983,7 @@ id = "gitleaks.travisci-access-token"
 description = '''Identified a Travis CI Access Token, potentially compromising continuous integration services and codebase security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:travis)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{22})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:travis)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{22})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''travis''']
 
@@ -2001,7 +2001,7 @@ id = "gitleaks.twitch-api-token"
 description = '''Discovered a Twitch API token, which could compromise streaming services and account integrations.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitch)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitch)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{30})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitch''']
 
@@ -2010,7 +2010,7 @@ id = "gitleaks.twitter-access-secret"
 description = '''Uncovered a Twitter Access Secret, potentially risking unauthorized Twitter integrations and data breaches.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{45})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{45})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitter''']
 
@@ -2019,7 +2019,7 @@ id = "gitleaks.twitter-access-token"
 description = '''Detected a Twitter Access Token, posing a risk of unauthorized account operations and social media data exposure.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{15,25}-[a-zA-Z0-9]{20,40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([0-9]{15,25}-[a-zA-Z0-9]{20,40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitter''']
 
@@ -2028,7 +2028,7 @@ id = "gitleaks.twitter-api-key"
 description = '''Identified a Twitter API Key, which may compromise Twitter application integrations and user data security.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{25})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{25})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitter''']
 
@@ -2037,7 +2037,7 @@ id = "gitleaks.twitter-api-secret"
 description = '''Found a Twitter API Secret, risking the security of Twitter app integrations and sensitive data access.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{50})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{50})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitter''']
 
@@ -2046,7 +2046,7 @@ id = "gitleaks.twitter-bearer-token"
 description = '''Discovered a Twitter Bearer Token, potentially compromising API access and data retrieval from Twitter.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(A{22}[a-zA-Z0-9%]{80,100})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:twitter)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(A{22}[a-zA-Z0-9%]{80,100})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''twitter''']
 
@@ -2055,7 +2055,7 @@ id = "gitleaks.typeform-api-token"
 description = '''Uncovered a Typeform API token, which could lead to unauthorized survey management and data collection.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:typeform)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(tfp_[a-z0-9\-_\.=]{59})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:typeform)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(tfp_[a-z0-9\-_\.=]{59})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''tfp_''']
 
@@ -2084,7 +2084,7 @@ id = "gitleaks.yandex-access-token"
 description = '''Found a Yandex Access Token, posing a risk to Yandex service integrations and user data privacy.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(t1\.[A-Z0-9a-z_-]+[=]{0,2}\.[A-Z0-9a-z_-]{86}[=]{0,2})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(t1\.[A-Z0-9a-z_-]+[=]{0,2}\.[A-Z0-9a-z_-]{86}[=]{0,2})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''yandex''']
 
@@ -2093,7 +2093,7 @@ id = "gitleaks.yandex-api-key"
 description = '''Discovered a Yandex API Key, which could lead to unauthorized access to Yandex services and data manipulation.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(AQVN[A-Za-z0-9_\-]{35,38})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(AQVN[A-Za-z0-9_\-]{35,38})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''yandex''']
 
@@ -2102,7 +2102,7 @@ id = "gitleaks.yandex-aws-access-token"
 description = '''Uncovered a Yandex AWS Access Token, potentially compromising cloud resource access and data security on Yandex Cloud.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(YC[a-zA-Z0-9_\-]{38})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:yandex)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}(YC[a-zA-Z0-9_\-]{38})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''yandex''']
 
@@ -2111,7 +2111,7 @@ id = "gitleaks.zendesk-secret-key"
 description = '''Detected a Zendesk Secret Key, risking unauthorized access to customer support services and sensitive ticketing data.'''
 category = "secret"
 severity = "high"
-pattern = '''(?-u)(?i)[\w.-]{0,50}?(?:zendesk)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
+pattern = '''(?-u)(?i)(?:zendesk)(?:[ \t\w.-]{0,20})[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{40})(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
 keywords = ['''zendesk''']
 
