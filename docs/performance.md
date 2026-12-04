@@ -1,6 +1,6 @@
 # Performance
 
-Measured with `cargo xtask bench-stream` (release build), 2026-12-04, on GitHub's `ubuntu-latest` runner (Nightly workflow, run on commit `c538ed9`) and on a 4-vCPU development VM (current code).
+Measured with `cargo xtask bench-stream` (release build), 2026-12-04, on GitHub's `ubuntu-latest` runner (Nightly workflow, run on commit `23d8877`) and on a 4-vCPU development VM.
 
 The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1 and 4 threads and the time per layer. It fails if streaming 1 GiB needs more than 32 MiB peak RSS with 1 thread or 40 MiB with 4, or if precision/recall on 50 corpus seeds regress.
 
@@ -8,13 +8,15 @@ The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1
 
 | | Plan target | CI, 1 thread | CI, 4 threads | VM, 1 thread | VM, 4 threads |
 |---|---|---|---|---|---|
-| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 46 MiB/s | **125 MiB/s** | 48 MiB/s | 95 MiB/s |
-| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 14 MiB/s | **30 MiB/s** | 9 MiB/s | 19 MiB/s |
-| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | **31 MiB** | 14 MiB | 28 MiB |
+| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | **77 MiB/s** | **202 MiB/s** | 48 MiB/s | 95 MiB/s |
+| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 19 MiB/s | **42 MiB/s** | 9 MiB/s | 19 MiB/s |
+| Peak RSS, 1 GiB streamed | ≤ 32 MiB | **15 MiB** | **28 MiB** | 14 MiB | 28 MiB |
 
-With 4 threads, the CI runner meets all three targets. The CI numbers predate two later changes (faster decode candidates, leaner gitleaks patterns) that raised the VM's single-thread speed on typical logs from 37 to 48 MiB/s.
+With 4 threads, the CI runner meets all three targets with room to spare. On 1 thread it meets the typical-log and memory targets; secret-dense logs reach 19 of the 20 MiB/s.
 
-M1 shipped with 24 and 6 MiB/s on 1 thread.
+On 1 thread, CI went from 24 / 6 MiB/s at M1 to 46 / 14 MiB/s with the first round of tuning (commit `c538ed9`) and to 77 / 19 MiB/s now. The development VM is slower per core than the CI runner.
+
+Streaming 1 GiB on CI took 19.1 s with 1 thread and 9.8 s with 4.
 
 `nymize` and `nymize scan` stream stdin and files over 8 MiB with one thread per CPU, up to 4 (`--threads N` to change it). Worker threads scan pieces of the stream, and the calling thread replaces them in order. Placeholders are numbered exactly as with one thread, so **the output is the same for any thread count** (tested). Threads exist only in the native CLI. The core crate scans on one thread on wasm32.
 
