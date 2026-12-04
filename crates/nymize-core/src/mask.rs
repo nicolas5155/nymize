@@ -18,6 +18,11 @@ impl MaskedPreview {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// An empty preview, for a finding whose preview is set later.
+    pub(crate) fn pending() -> MaskedPreview {
+        MaskedPreview(String::new())
+    }
 }
 
 impl fmt::Display for MaskedPreview {

@@ -23,7 +23,7 @@ use crate::detect::terms::TermDetector;
 use crate::detect::{Candidate, encoded, entropy, pem};
 use crate::explain::{ExplainedFinding, Explanation, Reason, Suppressed};
 use crate::finding::{Finding, ValueHash};
-use crate::mask::mask;
+use crate::mask::{MaskedPreview, mask};
 use crate::placeholder::{PlaceholderStore, render};
 use crate::policy::{LevelPolicy, LevelSource, action};
 use crate::rule::Rule;
@@ -153,7 +153,8 @@ pub struct Engine {
     /// Rules without keywords whose matches span few lines: run only on the
     /// lines where their combined regex matches.
     line_filter: Option<LineFilter>,
-    hash_key: [u8; 32],
+    /// HMAC state after absorbing the hash key, cloned for every value.
+    mac: KeyedMac,
     kv: KvDetector,
     terms: Option<TermDetector>,
     disabled: HashSet<String>,
@@ -231,7 +232,10 @@ impl Engine {
             keyword_rules,
             always,
             line_filter,
-            hash_key,
+            mac: KeyedMac(
+                <Hmac<Sha256> as KeyInit>::new_from_slice(&hash_key)
+                    .expect("HMAC accepts any key length"),
+            ),
             kv: KvDetector::new(&opts.extra_keys),
             terms: TermDetector::new(
                 &opts.terms,
@@ -650,9 +654,11 @@ impl Engine {
             severity,
             confidence,
             layer,
-            preview: mask(value),
+            // Filled in by `finish` for the findings that survive overlap
+            // resolution (most candidates in dense input are merged away).
+            preview: MaskedPreview::pending(),
             action: Action::Allow,
-            value_hash: self.value_hash(value),
+            value_hash: ValueHash([0; 32]),
             label,
             span,
         }
@@ -681,7 +687,7 @@ impl Engine {
     /// A private-key finding over all of `value` (streaming fallback when
     /// the PEM detector is disabled).
     pub(crate) fn synthetic_private_key(&self, value: &[u8]) -> Finding {
-        self.candidate_finding(
+        let mut f = self.candidate_finding(
             value,
             Candidate {
                 detector: pem::PRIVATE_KEY_ID,
@@ -692,7 +698,16 @@ impl Engine {
                 span: 0..value.len(),
                 label: "PRIVATE_KEY".into(),
             },
-        )
+        );
+        self.finish(value, &mut f);
+        f
+    }
+
+    /// Sets the preview and value hash of `f`, a finding on `input`.
+    fn finish(&self, input: &[u8], f: &mut Finding) {
+        let value = &input[f.span.clone()];
+        f.preview = mask(value);
+        f.value_hash = self.value_hash(value);
     }
 
     /// Rank used to pick the finding whose metadata survives an overlap.
@@ -812,11 +827,8 @@ impl Engine {
                 }
             }
             group.clear();
-            if best.span != (start..end) {
-                best.span = start..end;
-                best.preview = mask(&input[start..end]);
-                best.value_hash = self.value_hash(&input[start..end]);
-            }
+            best.span = start..end;
+            self.finish(input, &mut best);
             out.push(best);
         };
         for f in findings {
@@ -836,10 +848,19 @@ impl Engine {
 
     /// Keyed hash of a value (HMAC-SHA256 with the engine's hash key).
     pub fn value_hash(&self, value: &[u8]) -> ValueHash {
-        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.hash_key)
-            .expect("HMAC accepts any key length");
+        let mut mac = self.mac.0.clone();
         mac.update(value);
         ValueHash(mac.finalize().into_bytes().into())
+    }
+}
+
+/// Keyed HMAC state (its `Debug` shows nothing of the key).
+#[derive(Clone)]
+struct KeyedMac(Hmac<Sha256>);
+
+impl std::fmt::Debug for KeyedMac {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeyedMac(..)")
     }
 }
 

@@ -9,10 +9,10 @@ The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1
 | | Plan target | CI, 1 thread | CI, 4 threads | VM, 1 thread | VM, 4 threads |
 |---|---|---|---|---|---|
 | Typical logs (1 secret line in 200) | ≥ 50 MiB/s | **77 MiB/s** | **202 MiB/s** | 48 MiB/s | 95 MiB/s |
-| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 19 MiB/s | **42 MiB/s** | 9 MiB/s | 19 MiB/s |
+| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 19 MiB/s | **42 MiB/s** | 10 MiB/s | 19 MiB/s |
 | Peak RSS, 1 GiB streamed | ≤ 32 MiB | **15 MiB** | **28 MiB** | 14 MiB | 28 MiB |
 
-With 4 threads, the CI runner meets all three targets with room to spare. On 1 thread it meets the typical-log and memory targets; secret-dense logs reach 19 of the 20 MiB/s.
+With 4 threads, the CI runner meets all three targets with room to spare. On 1 thread it meets the typical-log and memory targets; secret-dense logs reached 19 of the 20 MiB/s. A later change (previews and hashes only for kept findings, below) made dense logs about 17% faster on the VM (8.8 → 10.3 MiB/s), which should lift CI past 20 MiB/s.
 
 On 1 thread, CI went from 24 / 6 MiB/s at M1 to 46 / 14 MiB/s with the first round of tuning (commit `c538ed9`) and to 77 / 19 MiB/s now. The development VM is slower per core than the CI runner.
 
@@ -35,6 +35,7 @@ Some notes on the numbers:
 - **Key/value detector:** runs only on lines that contain a key-name fragment (`pass`, `token`, `secret`, …).
 - **Decode candidates:** base64 tokens are found with a byte-table scan, and hex tokens are picked out of them, so the input is read once instead of with two regexes.
 - **Leaner gitleaks patterns:** the importer drops the leading `[\w.-]{0,50}?` of 101 semi-generic rules. It only moved where a match starts, never which secret is found. It also replaces a few keywords that occur in ordinary words: `ey` → `.ey` for `gitleaks.jwt`. Both changes are listed in `third_party/gitleaks/IMPORT_REPORT.md`.
+- **Previews and hashes only for kept findings:** the masked preview and keyed value hash are computed after overlap resolution, only for the findings that are reported, and the HMAC key is absorbed once per engine. In dense logs most raw matches overlap and are merged away.
 - **Lazy built-ins:** built-in regexes and allowlists are compiled the first time they are needed. User rules, and user overrides of built-in patterns, are compiled when the config loads, so errors show up at once.
 
 Where the time goes, single-threaded:
