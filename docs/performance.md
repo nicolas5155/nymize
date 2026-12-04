@@ -1,16 +1,18 @@
 # Performance
 
-Measured with `cargo xtask bench-stream` (release build) on a 4-vCPU VM, 2026-12-03.
+Measured with `cargo xtask bench-stream` (release build), 2026-12-04: on GitHub's `ubuntu-latest` runner (Nightly workflow) and on a 4-vCPU development VM.
 
 The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1 and 4 threads and the time per layer. It fails if streaming 1 GiB needs more than 32 MiB peak RSS with 1 thread or 40 MiB with 4, or if precision/recall on 50 corpus seeds regress.
 
 ## Streaming
 
-| | Plan target | 1 thread | 4 threads |
-|---|---|---|---|
-| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 37 MiB/s | 80 MiB/s |
-| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 8 MiB/s | 17 MiB/s |
-| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | 33 MiB |
+| | Plan target | CI, 1 thread | CI, 4 threads | VM, 1 thread | VM, 4 threads |
+|---|---|---|---|---|---|
+| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 46 MiB/s | **125 MiB/s** | 37 MiB/s | 80 MiB/s |
+| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 14 MiB/s | **30 MiB/s** | 8 MiB/s | 17 MiB/s |
+| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | **31 MiB** | 16 MiB | 33 MiB |
+
+With 4 threads, the CI runner meets all three targets.
 
 M1 shipped with 24 and 6 MiB/s on 1 thread.
 
@@ -18,7 +20,7 @@ M1 shipped with 24 and 6 MiB/s on 1 thread.
 
 Some notes on the numbers:
 - **Bench vs. CLI.** The bench measures the engine alone. Through the CLI, with generated 64 MiB logs, typical logs run at 31 MiB/s on 1 thread and 63 MiB/s on 4; dense logs run at 13 and 24 MiB/s.
-- **This VM's ceiling.** 4 independent single-thread processes together reach only about 2.3× one process, so 4 threads giving 2.1–2.2× is close to the limit. Machines with 4 real cores should scale better.
+- **This VM's ceiling.** 4 independent single-thread processes together reach only about 2.3× one process, so 4 threads giving 2.1–2.2× is close to the limit. On the CI runner, 4 threads give 2.2–2.7×.
 - **Memory per thread.** Each extra thread costs about 5 MiB, mainly its own regex caches. Their size is bounded, so memory does not grow with the input. Use `--threads 1` when memory is tight.
 - **Vault size.** The RSS figures exclude the placeholder vault, which grows with the number of *unique* values. A secret-dense 64 MiB log has about 700k unique values.
 
