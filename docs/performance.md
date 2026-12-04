@@ -1,6 +1,6 @@
 # Performance
 
-Measured with `cargo xtask bench-stream` (release build), 2026-12-04: on GitHub's `ubuntu-latest` runner (Nightly workflow) and on a 4-vCPU development VM.
+Measured with `cargo xtask bench-stream` (release build), 2026-12-04, on GitHub's `ubuntu-latest` runner (Nightly workflow, run on commit `c538ed9`) and on a 4-vCPU development VM (current code).
 
 The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1 and 4 threads and the time per layer. It fails if streaming 1 GiB needs more than 32 MiB peak RSS with 1 thread or 40 MiB with 4, or if precision/recall on 50 corpus seeds regress.
 
@@ -8,11 +8,11 @@ The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1
 
 | | Plan target | CI, 1 thread | CI, 4 threads | VM, 1 thread | VM, 4 threads |
 |---|---|---|---|---|---|
-| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 46 MiB/s | **125 MiB/s** | 37 MiB/s | 80 MiB/s |
-| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 14 MiB/s | **30 MiB/s** | 8 MiB/s | 17 MiB/s |
-| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | **31 MiB** | 16 MiB | 33 MiB |
+| Typical logs (1 secret line in 200) | ≥ 50 MiB/s | 46 MiB/s | **125 MiB/s** | 48 MiB/s | 95 MiB/s |
+| Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 14 MiB/s | **30 MiB/s** | 9 MiB/s | 19 MiB/s |
+| Peak RSS, 1 GiB streamed | ≤ 32 MiB | 16 MiB | **31 MiB** | 14 MiB | 28 MiB |
 
-With 4 threads, the CI runner meets all three targets.
+With 4 threads, the CI runner meets all three targets. The CI numbers predate two later changes (faster decode candidates, leaner gitleaks patterns) that raised the VM's single-thread speed on typical logs from 37 to 48 MiB/s.
 
 M1 shipped with 24 and 6 MiB/s on 1 thread.
 
@@ -31,6 +31,8 @@ Some notes on the numbers:
   - Rules whose only keywords are one character long (`.`, `:`, `@`) skip the pre-check and scan the whole input.
 - **Rules without keywords** (cards, IBANs, phone numbers, national IDs) share one combined regex. Each rule runs only on the lines where that regex matches.
 - **Key/value detector:** runs only on lines that contain a key-name fragment (`pass`, `token`, `secret`, …).
+- **Decode candidates:** base64 tokens are found with a byte-table scan, and hex tokens are picked out of them, so the input is read once instead of with two regexes.
+- **Leaner gitleaks patterns:** the importer drops the leading `[\w.-]{0,50}?` of 101 semi-generic rules. It only moved where a match starts, never which secret is found. It also replaces a few keywords that occur in ordinary words: `ey` → `.ey` for `gitleaks.jwt`. Both changes are listed in `third_party/gitleaks/IMPORT_REPORT.md`.
 - **Lazy built-ins:** built-in regexes and allowlists are compiled the first time they are needed. User rules, and user overrides of built-in patterns, are compiled when the config loads, so errors show up at once.
 
 Where the time goes, single-threaded:
