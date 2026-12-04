@@ -15,7 +15,7 @@ Imported **221** of 222 rules.
 
 - `gitleaks.pkcs12-file`: path-only rule (detects files by name, not content)
 
-## Notes (23)
+## Notes (24)
 
 - global allowlist: 25 path regexes not imported (path-based safe lists use globs)
 - `gitleaks.atlassian-api-token`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
@@ -31,6 +31,7 @@ Imported **221** of 222 rules.
 - `gitleaks.github-pat`: allowlist with paths/condition not imported
 - `gitleaks.hashicorp-tf-password`: path restriction dropped (regex, not a glob); rule applies to all inputs
 - `gitleaks.heroku-api-key-v2`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
+- `gitleaks.jwt`: keywords ['''ey'''] replaced by ['''.ey'''] (every match has `.ey` before its second part)
 - `gitleaks.jwt-base64`: 34 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.kubernetes-secret-yaml`: 2 capture groups and no secretGroup; using group 1, falling back to the first non-empty group like gitleaks
 - `gitleaks.kubernetes-secret-yaml`: path restriction dropped (regex, not a glob); rule applies to all inputs

@@ -12,6 +12,8 @@
 //! - skipped (reported): path-only rules, `path` restrictions (regexes, not
 //!   globs; dropped so the rule applies everywhere), allowlists with
 //!   `regexTarget = "match" | "line"` or `paths`, patterns Rust rejects
+//! - [`KEYWORDS`]: stricter keywords for a few rules whose gitleaks keyword
+//!   occurs in ordinary words (reported as notes)
 
 use std::fmt::Write as _;
 use std::process::ExitCode;
@@ -172,6 +174,16 @@ fn safe_block(rule: &str, regexes: &[String], stopwords: &[String]) -> String {
     b
 }
 
+/// Keyword replacements: (gitleaks id, keywords, why no match is lost).
+/// A keyword this short hits most lines ("ey": key, they, money), so the
+/// rule runs nearly everywhere; the replacement is a literal that every
+/// match of the pattern contains.
+const KEYWORDS: &[(&str, &[&str], &str)] = &[(
+    "jwt",
+    &[".ey"],
+    "every match has `.ey` before its second part",
+)];
+
 fn category_and_severity(id: &str) -> (&'static str, &'static str) {
     if id.contains("private-key") {
         return ("private_key", "critical");
@@ -290,8 +302,19 @@ fn convert(src: &str, version_info: &str) -> Result<Import, String> {
         if secret_group != 0 {
             let _ = writeln!(block, "secret_group = {secret_group}");
         }
-        if !r.keywords.is_empty() {
-            let _ = writeln!(block, "keywords = {}", tlist(&r.keywords));
+        let keywords = match KEYWORDS.iter().find(|(k, _, _)| *k == r.id) {
+            Some((_, kw, why)) => {
+                notes.push(format!(
+                    "`{id}`: keywords {} replaced by {} ({why})",
+                    tlist(&r.keywords),
+                    tlist(&kw.iter().map(|k| k.to_string()).collect::<Vec<_>>())
+                ));
+                kw.iter().map(|k| k.to_string()).collect()
+            }
+            None => r.keywords.clone(),
+        };
+        if !keywords.is_empty() {
+            let _ = writeln!(block, "keywords = {}", tlist(&keywords));
         }
         if let Some(e) = r.entropy {
             let _ = writeln!(block, "min_entropy = {e:?}");

@@ -1131,7 +1131,7 @@ category = "secret"
 severity = "high"
 pattern = '''(?-u)\b(ey[a-zA-Z0-9]{17,}\.ey[a-zA-Z0-9\/\\_-]{17,}\.(?:[a-zA-Z0-9\/\\_-]{10,}={0,2})?)(?:[\x60'"\s;]|\\[nr]|$)'''
 secret_group = 1
-keywords = ['''ey''']
+keywords = ['''.ey''']
 min_entropy = 3.0
 
 [[rules]]

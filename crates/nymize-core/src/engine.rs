@@ -288,13 +288,20 @@ impl Engine {
             // (".", ":", "ey") hit many times per line.
             let mut line = 0..0;
             let mut last_line = vec![usize::MAX; self.rules.len()];
+            // The same per keyword: "key" may hit a line several times.
+            let mut keyword_line = vec![usize::MAX; self.keyword_rules.len()];
             // Overlapping search so that every keyword is seen, even when one
             // keyword is a prefix of another ("sk-" vs "sk-ant-").
             for m in ac.find_overlapping_iter(input) {
                 if !(line.start <= m.start() && m.end() <= line.end) {
                     line = line_window(input, m.start(), m.end(), 0);
                 }
-                for &i in &self.keyword_rules[m.pattern().as_usize()] {
+                let pid = m.pattern().as_usize();
+                if keyword_line[pid] == line.start {
+                    continue;
+                }
+                keyword_line[pid] = line.start;
+                for &i in &self.keyword_rules[pid] {
                     let Some(n) = self.rules[i].max_lines() else {
                         scope[i] = Some(Scope::Whole);
                         continue;
