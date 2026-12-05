@@ -13,7 +13,7 @@ repository's marketplace. Prebuilt binaries come later (see the end).
       `nymize-core`, `nymize-rules`, `nymize-vault`, `nymize-platform` and
       `nymize-agent` (all free on crates.io on 2026-12-03). To publish,
       also reserve `nymize` itself.
-- [ ] Enable GitHub secret scanning and push protection on the repository.
+- [x] Enable GitHub secret scanning and push protection on the repository.
       The test corpus is generated, so nothing in it should trigger.
 - [x] `marketplace.json` `owner` and `plugin.json` `author`: `nicolas5155`.
 
