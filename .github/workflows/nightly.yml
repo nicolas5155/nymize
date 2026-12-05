@@ -39,3 +39,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Precision/recall on 50 corpus seeds (gate)
         run: cargo run --release -p xtask -- eval --check --seeds 50 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --locked
+      - name: Fuzz, 5 minutes per target (fails on a panic or failed check)
+        run: |
+          # Seeds: the negatives corpus and the built-in rule packs.
+          mkdir -p fuzz/corpus/redact fuzz/corpus/config
+          cp testdata/negatives/* fuzz/corpus/redact/
+          cp crates/nymize-rules/packs/*.toml fuzz/corpus/config/
+          cargo +nightly fuzz run redact -- -max_total_time=300 -max_len=8192
+          cargo +nightly fuzz run config -- -max_total_time=300
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts

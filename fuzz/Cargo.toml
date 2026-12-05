@@ -1,0 +1,35 @@
+# Fuzz targets (cargo-fuzz, nightly toolchain). Run by the Nightly workflow:
+#   cargo +nightly fuzz run redact
+#   cargo +nightly fuzz run config
+# Not part of the main workspace, so stable builds never see libfuzzer.
+[package]
+name = "nymize-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+nymize-core = { path = "../crates/nymize-core" }
+nymize-rules = { path = "../crates/nymize-rules" }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "redact"
+path = "fuzz_targets/redact.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false

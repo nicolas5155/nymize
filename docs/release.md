@@ -42,7 +42,7 @@ repository's marketplace. Prebuilt binaries come later (see the end).
    claude plugin validate --strict .
    ```
 3. **Nightly** job green on the release commit (1 GiB memory gate,
-   50-seed detection gate); throughput numbers recorded in
+   50-seed detection gate, 5 minutes of fuzzing per target in `fuzz/`); throughput numbers recorded in
    `docs/performance.md` if they changed.
 4. **Claude Code.** Note the Claude Code version tested. If the hook API
    changed, re-run the payload capture from Step 1 (`docs/claude-code.md`,
