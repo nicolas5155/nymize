@@ -19,6 +19,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Throughput, 1 and 4 threads (report only; targets in docs/performance.md)
         run: |
+          # Runners differ in CPU model and speed; the model explains most
+          # run-to-run differences.
+          echo "runner CPU: $(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -1), $(nproc) CPUs" | tee -a "$GITHUB_STEP_SUMMARY"
           cargo run --release -p xtask -- bench-stream --mb 64 | tee -a "$GITHUB_STEP_SUMMARY"
           cargo run --release -p xtask -- bench-stream --mb 64 --threads 4 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Time per detection layer (report only)

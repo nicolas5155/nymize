@@ -22,6 +22,7 @@ Streaming 1 GiB on CI took 19.1 s with 1 thread and 9.8 s with 4.
 
 Some notes on the numbers:
 - **Bench vs. CLI.** The bench measures the engine alone. Through the CLI, with generated 64 MiB logs, typical logs run at 31 MiB/s on 1 thread and 63 MiB/s on 4; dense logs run at 13 and 24 MiB/s.
+- **CI runners vary.** GitHub's `ubuntu-latest` machines differ in CPU model and load, so the same commit can measure 20% faster or slower from one run to the next. The Nightly prints the runner's CPU model above the numbers; compare runs on the same model, or the best of several.
 - **This VM's ceiling.** 4 independent single-thread processes together reach only about 2.3× one process, so 4 threads giving 2.1–2.2× is close to the limit. On the CI runner, 4 threads give 2.2–2.7×.
 - **Memory per thread.** Each extra thread costs about 5 MiB, mainly its own regex caches. Their size is bounded, so memory does not grow with the input. Use `--threads 1` when memory is tight.
 - **Vault size.** The RSS figures exclude the placeholder vault, which grows with the number of *unique* values. A secret-dense 64 MiB log has about 700k unique values.
