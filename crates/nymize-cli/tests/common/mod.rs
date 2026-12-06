@@ -50,7 +50,11 @@ impl Env {
     /// Replaces the temp directory in output.
     pub fn norm(&self, s: &str) -> String {
         let tmp = self.tmp.path().to_string_lossy().into_owned();
-        s.replace(&tmp, "[TMP]")
+        // On macOS the temp dir is behind a symlink (/var → /private/var)
+        // and nymize prints canonical paths; replace both spellings.
+        let canonical = std::fs::canonicalize(self.tmp.path())
+            .map_or_else(|_| tmp.clone(), |p| p.to_string_lossy().into_owned());
+        s.replace(&canonical, "[TMP]").replace(&tmp, "[TMP]")
     }
 
     pub fn run(&self, args: &[&str], stdin: Option<&str>) -> Out {
