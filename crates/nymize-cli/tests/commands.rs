@@ -160,11 +160,18 @@ fn rules_add_with_piped_answers() {
 
 /// Runs `nymize <args>` in a pseudo-terminal via `script(1)`, answering
 /// each prompt only after it appears (so echo state is real). Returns the
-/// terminal transcript, or `None` if `script` is unavailable.
+/// terminal transcript, or `None` if util-linux `script` is unavailable
+/// (the BSD `script` on macOS takes different arguments).
 #[allow(clippy::print_stderr)]
 fn in_terminal(e: &Env, args: &str, steps: &[(&str, &str)]) -> Option<(i32, String)> {
-    if Command::new("script").arg("--version").output().is_err() {
-        eprintln!("skipping: script(1) not available");
+    let util_linux = Command::new("script")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| {
+            o.status.success() && String::from_utf8_lossy(&o.stdout).contains("util-linux")
+        });
+    if !util_linux {
+        eprintln!("skipping: util-linux script(1) not available");
         return None;
     }
     let base = e.command(&[]);
