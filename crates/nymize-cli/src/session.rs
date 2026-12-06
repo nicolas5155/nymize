@@ -125,9 +125,19 @@ impl Base {
     }
 }
 
-/// `path` relative to `cwd` when it is below it.
+/// `path` relative to `cwd` when it is below it. Compares canonical paths
+/// if the plain ones differ, as when one went through a symlink (macOS
+/// `/var` → `/private/var`) or `cwd` came from a hook payload.
 pub fn display_path(cwd: &Path, path: &Path) -> String {
-    path.strip_prefix(cwd).unwrap_or(path).display().to_string()
+    if let Ok(rel) = path.strip_prefix(cwd) {
+        return rel.display().to_string();
+    }
+    if let (Ok(c), Ok(p)) = (std::fs::canonicalize(cwd), std::fs::canonicalize(path))
+        && let Ok(rel) = p.strip_prefix(&c)
+    {
+        return rel.display().to_string();
+    }
+    path.display().to_string()
 }
 
 impl Session {
@@ -249,4 +259,36 @@ impl Session {
 /// A note on stderr (`nymize: …`).
 pub fn note(msg: &str) {
     let _ = writeln!(std::io::stderr().lock(), "nymize: {msg}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_path_is_relative_through_symlinks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let real = tmp.path().join("real");
+        std::fs::create_dir_all(real.join("proj")).unwrap();
+        std::fs::write(real.join("proj/.nymize.toml"), "").unwrap();
+        let file = real.join("proj/.nymize.toml");
+        assert_eq!(display_path(&real.join("proj"), &file), ".nymize.toml");
+        #[cfg(unix)]
+        {
+            // The working directory reached through a symlink, as with
+            // macOS's /var → /private/var.
+            let link = tmp.path().join("link");
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            assert_eq!(display_path(&link.join("proj"), &file), ".nymize.toml");
+            assert_eq!(
+                display_path(&real.join("proj"), &link.join("proj/.nymize.toml")),
+                ".nymize.toml"
+            );
+        }
+        // Outside the working directory: unchanged.
+        assert_eq!(
+            display_path(&real.join("other"), &file),
+            file.display().to_string()
+        );
+    }
 }
