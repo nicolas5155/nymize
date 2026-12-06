@@ -80,7 +80,8 @@ binaries.
 
 - Built natively on GitHub's runners: `ubuntu-22.04` (glibc 2.35, so the
   binary runs on most current distributions), `ubuntu-22.04-arm` and
-  `macos-14`. Each job runs the whole test suite first.
+  `macos-latest` (binaries target macOS 11 or newer). Each job runs the
+  whole test suite first.
 - Archives: `nymize-<target>.tar.gz` with the binary, `LICENSE`,
   `README.md` and `THIRD_PARTY.md`. Names carry no version, so
   `releases/latest/download/…` always points at the newest release.
