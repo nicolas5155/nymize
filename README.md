@@ -46,15 +46,29 @@ see [docs/config.md](docs/config.md#levels-and-actions).
 
 ## Install
 
-Needs Rust 1.88 or newer (`rustup` from <https://rustup.rs>).
+**Prebuilt** (from v0.2.0; Linux x86_64 and aarch64, macOS on Apple
+silicon):
 
 ```sh
-cargo install --git https://github.com/nicolas5155/nymize nymize-cli
+curl -fsSL https://raw.githubusercontent.com/nicolas5155/nymize/main/install.sh | sh
 nymize --version
 ```
 
-The binary is `nymize`, in `~/.cargo/bin`. Prebuilt, signed releases are
-planned after Milestone 1.
+The script puts `nymize` in `~/.local/bin` (`NYMIZE_INSTALL_DIR` to change,
+`NYMIZE_VERSION` for a specific version). It checks the archive against the
+release's `SHA256SUMS` and, if the GitHub CLI is installed and logged in,
+verifies the build attestation (proof that GitHub Actions built it from this
+repository). To check by hand: `gh attestation verify nymize-<target>.tar.gz
+--repo nicolas5155/nymize`. You can read the script before running it.
+
+**From source** (Rust 1.88 or newer, `rustup` from <https://rustup.rs>):
+
+```sh
+cargo install --git https://github.com/nicolas5155/nymize nymize-cli
+```
+
+This puts `nymize` in `~/.cargo/bin`. On macOS the vault key is kept in a
+0600 key file (the OS keychain is used on Linux only).
 
 Optional:
 - `secret-tool` (package `libsecret-tools`) to keep the vault key in the

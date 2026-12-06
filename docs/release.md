@@ -1,8 +1,12 @@
 # Release checklist
 
-Milestone 1 ships as a git tag; users install with
-`cargo install --git … --tag vX.Y.Z nymize-cli` and the plugin from the
-repository's marketplace. Prebuilt binaries come later (see the end).
+A release is a signed git tag. Pushing it runs the Release workflow
+(`.github/workflows/release.yml`), which tests and builds nymize for Linux
+x86_64, Linux aarch64 and macOS arm64, attests the archives and uploads them
+with `SHA256SUMS` to a **draft** GitHub release. Users install with
+`install.sh` (prebuilt) or `cargo install --git … --tag vX.Y.Z nymize-cli`,
+and the plugin from the repository's marketplace. v0.1.0 had no prebuilt
+binaries.
 
 ## Before the first public release
 
@@ -56,19 +60,32 @@ repository's marketplace. Prebuilt binaries come later (see the end).
    `docs/threat-model.md` still match what was verified.
 7. **Changelog** in the GitHub release notes: detection changes (new or
    changed rules, eval numbers), behavior changes, known gaps.
-8. **Tag and push:** `git tag -s vX.Y.Z -m "nymize X.Y.Z"`, then
-   `git push origin vX.Y.Z`.
-9. **Install check from the tag** on a clean machine or container:
-   `cargo install --git https://github.com/nicolas5155/nymize --tag vX.Y.Z nymize-cli`,
-   `/plugin marketplace add nicolas5155/nymize`, `/plugin install nymize@nymize`,
-   one blocked prompt.
+8. **Dry run** (optional): Actions → Release → Run workflow on `main`
+   builds and tests every platform without releasing; the archives are
+   kept as workflow artifacts.
+9. **Tag and push:** `git tag -s vX.Y.Z -m "nymize X.Y.Z"`, then
+   `git push origin vX.Y.Z`. The Release workflow fails if the tag and
+   `nymize --version` disagree.
+10. **Publish the draft** once the workflow is green: paste the changelog
+    into the draft release and publish it. `install.sh` installs the latest
+    *published* release.
+11. **Install check from the release** on a clean machine or container:
+    `curl -fsSL https://raw.githubusercontent.com/nicolas5155/nymize/main/install.sh | sh`
+    (with `gh` logged in, so the attestation is checked) and
+    `cargo install --git https://github.com/nicolas5155/nymize --tag vX.Y.Z nymize-cli`,
+    then `/plugin marketplace add nicolas5155/nymize`,
+    `/plugin install nymize@nymize`, one blocked prompt.
 
-## Later: prebuilt releases
+## Prebuilt binaries
 
-Not part of Milestone 1:
-
-- Build with `cargo-dist` for Linux (x86_64, aarch64) and macOS, with a
-  shell installer.
-- Sign artifacts (Sigstore / GitHub artifact attestations) and publish
-  SHA-256 checksums.
-- Let the plugin shim offer the installer when `nymize` is missing.
+- Built natively on GitHub's runners: `ubuntu-22.04` (glibc 2.35, so the
+  binary runs on most current distributions), `ubuntu-22.04-arm` and
+  `macos-14`. Each job runs the whole test suite first.
+- Archives: `nymize-<target>.tar.gz` with the binary, `LICENSE`,
+  `README.md` and `THIRD_PARTY.md`. Names carry no version, so
+  `releases/latest/download/…` always points at the newest release.
+- Provenance: GitHub artifact attestations (Sigstore), checked by
+  `install.sh` when `gh` is logged in, or by hand with
+  `gh attestation verify <archive> --repo nicolas5155/nymize`.
+- Not yet: Intel macOS, Windows, musl (static) Linux builds, and package
+  managers.

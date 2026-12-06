@@ -32,7 +32,7 @@ Verified on **Claude Code 2.1.334** (2026-12-02), using a throwaway logging plug
 
 ## Install
 
-1. Install the CLI: `cargo install --git https://github.com/nicolas5155/nymize nymize-cli` (or `cargo install --path crates/nymize-cli` from a checkout). The plugin looks for `nymize` on `PATH`, then in `~/.cargo/bin`, `~/.local/bin` and `/usr/local/bin`; the `nymize_path` option overrides this.
+1. Install the CLI: the prebuilt binary with `install.sh` or `cargo install --git https://github.com/nicolas5155/nymize nymize-cli` (see the README's Install section), or `cargo install --path crates/nymize-cli` from a checkout. The plugin looks for `nymize` on `PATH`, then in `~/.cargo/bin`, `~/.local/bin` and `/usr/local/bin`; the `nymize_path` option overrides this.
 2. In Claude Code: `/plugin marketplace add nicolas5155/nymize` (or the path of a checkout), then `/plugin install nymize@nymize`.
 3. Optional: `nymize setup claude-code` to deny direct reads of `.env`, keys and similar files.
 

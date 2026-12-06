@@ -13,7 +13,7 @@ event=${1:?usage: nymize-hook <EVENT>}
 want=0.1
 mode=${CLAUDE_PLUGIN_OPTION_FAIL_MODE:-closed}
 
-hint="Install the nymize CLI (cargo install --git https://github.com/nicolas5155/nymize nymize-cli),
+hint="Install the nymize CLI (install.sh or cargo install: https://github.com/nicolas5155/nymize#install),
 or set its path with /plugin configure nymize@nymize."
 
 # Problem before nymize could run: tell the user, then block or continue.
