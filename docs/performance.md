@@ -12,7 +12,7 @@ The nightly workflow (`.github/workflows/nightly.yml`) reports throughput with 1
 | Secret-dense logs (1 in 3) | ≥ 20 MiB/s | 16–26 MiB/s | **35–56 MiB/s** | 10 MiB/s | 19 MiB/s |
 | Peak RSS, 1 GiB streamed | ≤ 32 MiB | **15 MiB** | **28 MiB** | 14 MiB | 28 MiB |
 
-With 4 threads, the CI runner meets all three targets with room to spare on every run. On 1 thread it meets the typical-log and memory targets; secret-dense logs meet the 20 MiB/s target on the faster runners (26 MiB/s) but not on the slower ones (16 MiB/s on an AMD EPYC 7763, 17 MiB/s on an Intel Xeon Platinum 8370C). In both runs dense logs ran at 27% of the typical-log speed, up from 25% before the last change (previews and hashes only for kept findings, below).
+With 4 threads, the CI runner meets all three targets with room to spare on every run. On 1 thread it meets the typical-log and memory targets; secret-dense logs meet the 20 MiB/s target on the faster runners (26 MiB/s) but not on the slower ones (16 MiB/s on an AMD EPYC 7763, 17 MiB/s on an Intel Xeon Platinum 8370C). In both runs dense logs ran at 27% of the typical-log speed, up from 25% before the last change (previews and hashes only for kept findings, below). This single-thread miss is accepted: the CLI uses up to 4 threads by default, which meets the target on every runner, and it only shows with `--threads 1` on a slower CPU.
 
 On 1 thread, CI went from 24 / 6 MiB/s at M1 to 46 / 14 MiB/s with the first round of tuning (commit `c538ed9`) and to 58–95 / 16–26 MiB/s now. The development VM is slower per core than the CI runner.
 
