@@ -155,5 +155,9 @@ fn shim_runs_the_cli_and_fails_closed() {
         &start,
     );
     assert_eq!(o.code, 2);
-    assert!(o.stderr.contains("needs nymize 0.1.x"), "{o:?}");
+    let minor = env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0;
+    assert!(
+        o.stderr.contains(&format!("needs nymize {minor}.x")),
+        "{o:?}"
+    );
 }

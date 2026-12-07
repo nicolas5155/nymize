@@ -10,7 +10,7 @@
 
 event=${1:?usage: nymize-hook <EVENT>}
 # CLI versions this plugin works with (major.minor).
-want=0.1
+want=0.2
 mode=${CLAUDE_PLUGIN_OPTION_FAIL_MODE:-closed}
 
 hint="Install the nymize CLI (install.sh or cargo install: https://github.com/nicolas5155/nymize#install),

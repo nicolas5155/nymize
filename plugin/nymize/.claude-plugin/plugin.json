@@ -1,6 +1,6 @@
 {
   "name": "nymize",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Replaces secrets and personal data with placeholders before Claude sees them: in prompts, @file mentions and all tool output. Runs locally; needs the nymize CLI.",
   "author": {
     "name": "nicolas5155"

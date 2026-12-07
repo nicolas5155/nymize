@@ -492,7 +492,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nymize-core",
  "nymize-rules",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "insta",
@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aho-corasick",
  "base64",
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fs4",
  "getrandom 0.3.4",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-rules"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nymize-core",
  "proptest",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "nymize-vault"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chacha20poly1305",
  "nymize-core",
