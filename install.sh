@@ -62,7 +62,9 @@ fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
 }
 echo "Checksum OK"
 
-if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+# `gh attestation` exists from gh 2.49; older versions cannot check it.
+if command -v gh >/dev/null 2>&1 && gh attestation --help >/dev/null 2>&1 &&
+    gh auth status >/dev/null 2>&1; then
     if gh attestation verify "$tmp/$archive" --repo "$repo" >/dev/null 2>&1; then
         echo "Attestation OK (built by $repo's release workflow)"
     else
@@ -71,7 +73,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
         exit 1
     fi
 else
-    echo "Attestation not checked (needs the GitHub CLI 'gh', logged in)"
+    echo "Attestation not checked (needs the GitHub CLI 'gh' 2.49 or later, logged in)"
 fi
 
 tar -xzf "$tmp/$archive" -C "$tmp"

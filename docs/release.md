@@ -71,7 +71,7 @@ binaries.
     *published* release.
 11. **Install check from the release** on a clean machine or container:
     `curl -fsSL https://raw.githubusercontent.com/nicolas5155/nymize/main/install.sh | sh`
-    (with `gh` logged in, so the attestation is checked) and
+    (with `gh` 2.49+ logged in, so the attestation is checked) and
     `cargo install --git https://github.com/nicolas5155/nymize --tag vX.Y.Z nymize-cli`,
     then `/plugin marketplace add nicolas5155/nymize`,
     `/plugin install nymize@nymize`, one blocked prompt.

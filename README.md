@@ -56,7 +56,7 @@ nymize --version
 
 The script puts `nymize` in `~/.local/bin` (`NYMIZE_INSTALL_DIR` to change,
 `NYMIZE_VERSION` for a specific version). It checks the archive against the
-release's `SHA256SUMS` and, if the GitHub CLI is installed and logged in,
+release's `SHA256SUMS` and, if the GitHub CLI (2.49 or later) is installed and logged in,
 verifies the build attestation (proof that GitHub Actions built it from this
 repository). To check by hand: `gh attestation verify nymize-<target>.tar.gz
 --repo nicolas5155/nymize`. You can read the script before running it.
