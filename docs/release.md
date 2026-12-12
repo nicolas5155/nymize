@@ -31,7 +31,9 @@ binaries.
    - `plugin/nymize/scripts/nymize-hook` (`want=X.Y`, the CLI versions the
      plugin accepts)
 
-   `cargo test -p nymize-cli --test plugin` fails if they disagree.
+   Then run `cargo update -w` in the root and in `fuzz/` so both lockfiles
+   carry the new version (the Release workflow builds with `--locked`).
+   `cargo test -p nymize-cli --test plugin` fails if the versions disagree.
 2. **Gates** (all also run in CI):
    ```sh
    cargo fmt --all --check
@@ -86,7 +88,12 @@ binaries.
   `README.md` and `THIRD_PARTY.md`. Names carry no version, so
   `releases/latest/download/…` always points at the newest release.
 - Provenance: GitHub artifact attestations (Sigstore), checked by
-  `install.sh` when `gh` is logged in, or by hand with
+  `install.sh` when `gh` 2.49 or later is logged in, or by hand with
   `gh attestation verify <archive> --repo nicolas5155/nymize`.
+- macOS arm64 runners are sometimes short of capacity: the job is
+  cancelled with "not acquired by Runner … after multiple attempts" and
+  the draft is not created, since the release job waits for all builds.
+  Re-run the failed job (`gh run rerun <run-id> --failed`) until it runs;
+  for v0.2.0 that took about 12 hours. Nothing is published meanwhile.
 - Not yet: Intel macOS, Windows, musl (static) Linux builds, and package
   managers.
