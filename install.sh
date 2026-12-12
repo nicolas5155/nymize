@@ -19,6 +19,14 @@ case "$(uname -s)-$(uname -m)" in
     Linux-x86_64 | Linux-amd64) target=x86_64-unknown-linux-gnu ;;
     Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu ;;
     Darwin-arm64) target=aarch64-apple-darwin ;;
+    Darwin-x86_64)
+        # An Intel shell on Apple silicon (Rosetta) still gets the native build.
+        if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then
+            target=aarch64-apple-darwin
+        else
+            target=x86_64-apple-darwin
+        fi
+        ;;
     *)
         echo "nymize: no prebuilt binary for $(uname -s) $(uname -m)." >&2
         echo "Build it from source: cargo install --git https://github.com/$repo nymize-cli" >&2
@@ -42,7 +50,11 @@ fetch() {
 }
 
 echo "Downloading $archive ($version)"
-fetch "$base/$archive" "$tmp/$archive"
+fetch "$base/$archive" "$tmp/$archive" || {
+    echo "nymize: could not download $archive ($version); this release may have no" >&2
+    echo "build for your platform. Build it from source: cargo install --git https://github.com/$repo nymize-cli" >&2
+    exit 1
+}
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
 
 (

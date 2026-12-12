@@ -2,7 +2,7 @@
 
 A release is a signed git tag. Pushing it runs the Release workflow
 (`.github/workflows/release.yml`), which tests and builds nymize for Linux
-x86_64, Linux aarch64 and macOS arm64, attests the archives and uploads them
+x86_64, Linux aarch64, macOS arm64 and macOS x86_64, attests the archives and uploads them
 with `SHA256SUMS` to a **draft** GitHub release. Users install with
 `install.sh` (prebuilt) or `cargo install --git … --tag vX.Y.Z nymize-cli`,
 and the plugin from the repository's marketplace. v0.1.0 had no prebuilt
@@ -80,10 +80,16 @@ binaries.
 
 ## Prebuilt binaries
 
-- Built natively on GitHub's runners: `ubuntu-22.04` (glibc 2.35, so the
-  binary runs on most current distributions), `ubuntu-22.04-arm` and
-  `macos-latest` (binaries target macOS 11 or newer). Each job runs the
-  whole test suite first.
+- Built natively on GitHub's runners: `ubuntu-22.04`, `ubuntu-22.04-arm`,
+  `macos-latest` (Apple silicon) and `macos-15-intel` (Intel). macOS
+  binaries target macOS 11 or newer. Each job runs the whole test suite
+  first.
+- Linux binaries link glibc statically (`-C target-feature=+crt-static`),
+  so they need no particular glibc and run on musl distributions too; the
+  workflow checks each one is static and redacts correctly in an Alpine
+  container. Static glibc cannot load NSS modules, which matters only for
+  finding the home directory when `HOME` is unset; on Alpine with `HOME`
+  unset nymize still worked.
 - Archives: `nymize-<target>.tar.gz` with the binary, `LICENSE`,
   `README.md` and `THIRD_PARTY.md`. Names carry no version, so
   `releases/latest/download/…` always points at the newest release.
@@ -95,10 +101,13 @@ binaries.
   the draft is not created, since the release job waits for all builds.
   Re-run the failed job (`gh run rerun <run-id> --failed`) until it runs;
   for v0.2.0 that took about 12 hours. Nothing is published meanwhile.
-- musl (static) Linux builds work (the dependencies are pure Rust) but are
-  slow with musl's allocator: on the dev VM, 1.6–2× slower on one thread,
-  and with 4 threads slower than with one (secret-dense logs 2.6 MiB/s vs.
-  16.5 MiB/s for glibc). Shipping one needs another global allocator
-  (for example mimalloc, a C dependency) for the musl target.
-- Not yet: Intel macOS, Windows, musl (static) Linux builds, and package
-  managers.
+- Why not musl: its `memcmp` is a byte loop, 7–25× slower than glibc's,
+  and Rust uses it for every byte-slice comparison. Measured on the dev VM
+  (64 MiB, typical logs, 1 / 4 threads): musl 24 / 14 MiB/s, musl with
+  mimalloc 26 / 23 MiB/s; glibc, dynamic or static, 38–49 / 69–94 MiB/s
+  (VM noise between runs).
+  A faster allocator does not fix `memcmp`, and replacing it would need
+  unsafe code.
+- `install.sh` on an Intel shell on Apple silicon (Rosetta) installs the
+  Apple-silicon build.
+- Not yet: Windows, and package managers.

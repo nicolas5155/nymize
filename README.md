@@ -47,7 +47,8 @@ see [docs/config.md](docs/config.md#levels-and-actions).
 ## Install
 
 **Prebuilt** (from v0.2.0; Linux x86_64 and aarch64, macOS on Apple
-silicon):
+silicon; Intel macOS from the next release). The Linux binaries are static,
+so they run on any distribution, Alpine included:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/nicolas5155/nymize/main/install.sh | sh
