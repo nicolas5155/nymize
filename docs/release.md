@@ -95,5 +95,10 @@ binaries.
   the draft is not created, since the release job waits for all builds.
   Re-run the failed job (`gh run rerun <run-id> --failed`) until it runs;
   for v0.2.0 that took about 12 hours. Nothing is published meanwhile.
+- musl (static) Linux builds work (the dependencies are pure Rust) but are
+  slow with musl's allocator: on the dev VM, 1.6–2× slower on one thread,
+  and with 4 threads slower than with one (secret-dense logs 2.6 MiB/s vs.
+  16.5 MiB/s for glibc). Shipping one needs another global allocator
+  (for example mimalloc, a C dependency) for the musl target.
 - Not yet: Intel macOS, Windows, musl (static) Linux builds, and package
   managers.
