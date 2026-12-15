@@ -30,9 +30,11 @@ binaries.
    - `plugin/nymize/.claude-plugin/plugin.json` (`version`)
    - `plugin/nymize/scripts/nymize-hook` (`want=X.Y`, the CLI versions the
      plugin accepts)
+   - `apps/desktop/Cargo.toml` (`version`, the macOS app)
 
-   Then run `cargo update -w` in the root and in `fuzz/` so both lockfiles
-   carry the new version (the Release workflow builds with `--locked`).
+   Then run `cargo update -w` in the root, `fuzz/` and `apps/desktop/` so
+   the lockfiles carry the new version (the Release workflow builds with
+   `--locked`).
    `cargo test -p nymize-cli --test plugin` fails if the versions disagree.
 2. **Gates** (all also run in CI):
    ```sh
@@ -110,4 +112,14 @@ binaries.
   unsafe code.
 - `install.sh` on an Intel shell on Apple silicon (Rosetta) installs the
   Apple-silicon build.
-- Not yet: Windows, and package managers.
+- macOS app (`macos-app` job, after the builds): joins the two tested
+  macOS `nymize` binaries with `lipo`, bundles them into a universal
+  Nymize.app with `cargo tauri build`, checks both architectures, the
+  version, `--self-test` (redact and restore through the bundled CLI in a
+  throwaway vault) and that the menu bar app keeps running, then attests
+  `nymize-macos-universal.dmg`. Ad-hoc signed only: Developer ID signing
+  and notarization need an Apple Developer account and secrets.
+- Before publishing a release with app changes, run the manual check in
+  [desktop.md](desktop.md#manual-check-release-checklist) on a Mac.
+- Not yet: Developer ID signing and notarization, a Homebrew cask, Windows,
+  and package managers.

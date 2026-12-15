@@ -38,6 +38,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
+      - name: macOS app (its own workspace and deny.toml)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: ./apps/desktop/Cargo.toml
+          command-arguments: --config apps/desktop/deny.toml
+
+  app:
+    # The macOS app (apps/desktop, its own Cargo workspace). The Release
+    # workflow builds it on macOS; here it is linted and tested on Linux so
+    # it keeps compiling without waiting for macOS runners.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tauri's Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: The window's logo is the 128 px app icon
+        run: cmp icons/128x128.png ui/logo.png
 
   compare-gitleaks:
     # Informational: scores a pinned gitleaks release on our corpus.

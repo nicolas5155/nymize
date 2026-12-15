@@ -80,6 +80,15 @@ Optional:
   the OS keychain. Without it, the key is a 0600 file and `nymize` says so.
 - `wl-clipboard` (Wayland) or `xclip` / `xsel` (X11) for `--clipboard`.
 
+**Mac app** (from v0.4.0): Nymize.app sits in the menu bar. ⌃⌥⌘R cleans the
+clipboard before you paste it into an AI tool, and ⌃⌥⌘U puts the original
+values back in the answer you copy. Its window shows the findings
+highlighted in the text, and it can redact files. It bundles the `nymize`
+command-line tool and can link it into `~/.local/bin`. Download
+`nymize-macos-universal.dmg` from the releases. It is not notarized yet,
+so the first open needs **Open Anyway** in System Settings → Privacy &
+Security. See [docs/desktop.md](docs/desktop.md).
+
 ## Quick start
 
 ```sh
@@ -153,6 +162,7 @@ without printing it; images and PDFs are not scanned.
 - [docs/privacy.md](docs/privacy.md): what is stored where, GDPR notes
 - [docs/threat-model.md](docs/threat-model.md): what is and is not covered
 - [docs/claude-code.md](docs/claude-code.md): the Claude Code plugin
+- [docs/desktop.md](docs/desktop.md): the macOS menu bar app
 - [docs/performance.md](docs/performance.md): measured speed and memory
 - [docs/release.md](docs/release.md): release checklist
 

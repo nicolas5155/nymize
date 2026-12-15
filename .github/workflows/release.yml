@@ -105,8 +105,85 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*.tar.gz*
 
-  release:
+  macos-app:
+    # Nymize.app, universal (Apple silicon + Intel). It bundles the two
+    # macOS nymize binaries the build jobs tested, joined with lipo.
+    # Ad-hoc signed, not notarized (see docs/desktop.md).
     needs: build
+    runs-on: macos-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-apple-darwin"
+          path: cli
+          merge-multiple: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop
+          cache-all-crates: true
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version 2.11.5 --locked
+      - name: The bundled nymize, per architecture and universal
+        run: |
+          set -euo pipefail
+          bins=apps/desktop/binaries
+          mkdir -p "$bins"
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            tar -xzf "cli/nymize-$t.tar.gz" -C cli
+            cp "cli/nymize-$t/nymize" "$bins/nymize-$t"
+          done
+          lipo -create -output "$bins/nymize-universal-apple-darwin" \
+            "$bins/nymize-aarch64-apple-darwin" "$bins/nymize-x86_64-apple-darwin"
+          lipo -info "$bins/nymize-universal-apple-darwin"
+      - name: Build
+        working-directory: apps/desktop
+        run: cargo tauri build --ci --target universal-apple-darwin --bundles app,dmg
+      - name: Check the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=apps/desktop/target/universal-apple-darwin/release/bundle
+          app="$out/macos/Nymize.app"
+          ls -l "$app/Contents/MacOS"
+          for b in nymize-desktop nymize; do lipo -info "$app/Contents/MacOS/$b"; done
+          codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature'
+          version=$(defaults read "$PWD/$app/Contents/Info.plist" CFBundleShortVersionString)
+          echo "app $version, $("$app/Contents/MacOS/nymize" --version)"
+          if [[ $GITHUB_REF == refs/tags/* && $version != "${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match app version $version"
+            exit 1
+          fi
+          "$app/Contents/MacOS/nymize-desktop" --self-test
+          # The menu bar app starts and keeps running (no window at start).
+          "$app/Contents/MacOS/nymize-desktop" &
+          pid=$!
+          sleep 10
+          kill -0 "$pid"
+          kill "$pid"
+          mkdir -p dist
+          cp "$out"/dmg/*.dmg dist/nymize-macos-universal.dmg
+          (cd dist && shasum -a 256 nymize-macos-universal.dmg > nymize-macos-universal.dmg.sha256)
+          cat dist/*.sha256
+      - name: Attest
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-app
+          path: dist/*.dmg*
+
+  release:
+    needs: [build, macos-app]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
@@ -125,10 +202,10 @@ jobs:
           cat dist/*.sha256 > dist/SHA256SUMS
           cat dist/SHA256SUMS
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.dmg dist/SHA256SUMS --clobber
           else
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
               --title "nymize ${GITHUB_REF_NAME#v}" \
               --notes "Release notes to be written. Install: see README.md." \
-              dist/*.tar.gz dist/SHA256SUMS
+              dist/*.tar.gz dist/*.dmg dist/SHA256SUMS
           fi

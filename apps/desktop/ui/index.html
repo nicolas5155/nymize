@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nymize</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="" width="22" height="22">
+      <strong>nymize</strong>
+      <span id="version" class="muted"></span>
+    </div>
+    <div class="settings">
+      <label>Level
+        <select id="level" title="Overrides the level from your nymize configuration">
+          <option value="">from config</option>
+        </select>
+      </label>
+      <span class="project">
+        Project:
+        <span id="project" class="muted">none (global vault)</span>
+        <button id="choose-project" type="button">Choose…</button>
+        <button id="clear-project" type="button" title="No project folder">✕</button>
+      </span>
+      <label title="⌃⌥⌘R redacts the clipboard, ⌃⌥⌘U restores it">
+        <input id="shortcuts" type="checkbox"> Shortcuts
+      </label>
+    </div>
+  </header>
+
+  <section class="toolbar">
+    <button id="open-file" type="button">Open file…</button>
+    <span id="file" class="file muted"></span>
+    <span class="spacer"></span>
+    <button id="redact" type="button" class="primary" title="⌘↩">Redact</button>
+    <button id="restore" type="button" title="Put the original values back for known placeholders">Restore</button>
+  </section>
+
+  <main>
+    <section class="pane">
+      <div class="pane-head">
+        <h2>Input</h2>
+        <button id="edit" type="button" hidden>Edit</button>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder="Paste text, or drop a file here."></textarea>
+      <div id="highlight" class="text-view" hidden></div>
+      <div id="big-file" class="big-file" hidden>
+        <p id="big-note"></p>
+        <button id="save-copy" type="button" class="primary">Save redacted copy…</button>
+      </div>
+    </section>
+    <section class="pane">
+      <div class="pane-head">
+        <h2>Output</h2>
+        <span>
+          <button id="copy" type="button" disabled>Copy</button>
+          <button id="save" type="button" disabled>Save…</button>
+        </span>
+      </div>
+      <textarea id="output" readonly spellcheck="false"></textarea>
+    </section>
+  </main>
+
+  <section class="findings">
+    <h2>Findings <span id="count" class="muted"></span></h2>
+    <ol id="findings"></ol>
+  </section>
+
+  <footer id="status" role="status">Ready.</footer>
+</body>
+</html>

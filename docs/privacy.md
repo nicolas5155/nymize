@@ -42,6 +42,7 @@ itself reveal that two places refer to the same thing.
 | Trust store | `~/.local/share/nymize/trust.toml` | Paths and SHA-256 of trusted `.nymize.toml` files; no values |
 | Safe list | `[safe] hashes` in your config | `sha256:<hex>` of a value: not reversible in general, but a short or guessable value can be found by trying candidates |
 | Claude Code: blocked prompts | `~/.local/share/nymize/claude-code/pending.json` | SHA-256 of the prompt, time and action; at most 20 entries, 10 minutes; mode 0600 |
+| macOS app preferences | `~/Library/Application Support/dev.nymize.app/settings.json` | Level, project folder, shortcuts on/off; no text. The app makes no network connections and reads the clipboard only when you choose Redact or Restore clipboard |
 | Claude Code: cleaned prompt | `$CLAUDE_PLUGIN_DATA/cleaned-prompt.txt` | Only the cleaned text (placeholders); overwritten by the next block; mode 0600 |
 
 Raw values exist unencrypted only in the memory of a running `nymize`

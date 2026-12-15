@@ -85,6 +85,9 @@ a malicious agent that tries to get data out on purpose.
   recovered by trying candidates.
 - The clipboard (when used) holds the cleaned prompt, which contains no
   raw values.
+- Redacting the clipboard (the macOS app, `--clipboard`) replaces what you
+  copied, but a clipboard manager or Universal Clipboard may already have
+  synced the original.
 
 ## Testing that backs this
 

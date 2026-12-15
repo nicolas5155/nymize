@@ -25,6 +25,17 @@ fn manifest_matches_the_cli() {
     let plugin = json("plugin/nymize/.claude-plugin/plugin.json");
     assert_eq!(plugin["name"], "nymize");
     assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
+    // The macOS app ships with this CLI: same version.
+    let app = std::fs::read_to_string(root().join("apps/desktop/Cargo.toml")).unwrap();
+    let app_version = app
+        .lines()
+        .find_map(|l| l.strip_prefix("version = "))
+        .map(|v| v.trim_matches('"'));
+    assert_eq!(
+        app_version,
+        Some(env!("CARGO_PKG_VERSION")),
+        "apps/desktop/Cargo.toml"
+    );
     let market = json(".claude-plugin/marketplace.json");
     assert_eq!(market["plugins"][0]["source"], "./plugin/nymize");
 

@@ -1,0 +1,114 @@
+# nymize for macOS (menu bar app)
+
+Nymize.app cleans text before you paste it into an AI tool, a chat or a
+ticket, and puts the original values back in the answer. It is a small menu
+bar app around the `nymize` command-line tool, which it bundles: detection,
+your configuration, project trust and the encrypted vault work exactly as in
+the terminal.
+
+## Install
+
+1. Download `nymize-macos-universal.dmg` from the
+   [latest release](https://github.com/nicolas5155/nymize/releases/latest)
+   (Apple silicon and Intel, macOS 11 or newer).
+2. Open it and drag **Nymize** to **Applications**.
+3. Open Nymize from Applications. The app is not signed with an Apple
+   Developer ID yet, so macOS stops it the first time:
+   - macOS 15 and later: open **System Settings → Privacy & Security**,
+     scroll to the message about Nymize and click **Open Anyway**.
+   - macOS 14 and earlier: Control-click the app, choose **Open**, then
+     **Open** again.
+
+   Or, in a terminal: `xattr -d com.apple.quarantine /Applications/Nymize.app`.
+
+To check that the dmg was built by this repository's release workflow:
+`gh attestation verify nymize-macos-universal.dmg --repo nicolas5155/nymize`.
+
+## Menu bar
+
+The icon sits in the menu bar; the app has no Dock icon.
+
+| Item | Shortcut | What it does |
+|---|---|---|
+| Redact clipboard | ⌃⌥⌘R | Replaces secrets and personal data in the clipboard text with placeholders such as `<EMAIL_1>`. Paste the result. |
+| Restore clipboard | ⌃⌥⌘U | Puts the original values back for placeholders this vault knows, e.g. in an AI answer you copied. |
+| Open nymize… | | The window (below). |
+| Install command line tool… | | Links `~/.local/bin/nymize` to the `nymize` inside the app, for the terminal and the Claude Code plugin. An existing `nymize` installed another way is left alone. |
+| Open at login | | Starts Nymize when you log in. |
+
+After an action the menu bar shows `✓ 3` (values replaced), `✓ clean`, or
+`↺ 2` (restored) for a few seconds, and the first menu line says what
+happened, e.g. "3 values replaced (2 secret, 1 email)". Only counts and
+categories are shown, never the values. If the clipboard holds no text (an
+image, files), nothing changes.
+
+## Window
+
+- **Input**: paste text, drop a file, or **Open file…**. Files over 2 MiB
+  or not UTF-8 are not shown; **Save redacted copy…** writes a cleaned copy
+  next to them instead.
+- **Redact** (⌘↩): the cleaned text appears under **Output**; each finding
+  is listed with its rule, category, severity and a masked preview, and
+  highlighted in the input. Click a finding to jump to it; **Edit** returns
+  to editing.
+- **Restore**: put the original values back into the input text.
+- **Copy** / **Save…** the output.
+- **Level**: strict, balanced or relaxed for the app; "from config" uses
+  your nymize configuration.
+- **Project**: a folder whose `.nymize.toml` and vault the app uses. Without
+  one, the app works like `nymize` in your home folder: your user
+  configuration and the global vault. A file you open or drop uses its own
+  folder, so its project's rules and vault apply.
+- **Shortcuts**: turn the global shortcuts off if they clash with another
+  app.
+
+## Vaults and restoring
+
+Placeholders are stored in the vault of the project (or the global vault)
+that redacted the text, encrypted with the key in your login keychain.
+**Restore** only knows placeholders from the same vault: restore text from
+a project with that project chosen, and text redacted in Claude Code with
+the project folder the session ran in. Unknown placeholders are left as
+they are and counted. Entries expire after 7 days of disuse by default
+(`nymize vault ttl`).
+
+## Settings and data
+
+- App preferences (level, project folder, shortcuts):
+  `~/Library/Application Support/dev.nymize.app/settings.json`.
+- nymize configuration, vaults and trust: the same as the command-line tool
+  (`~/.config/nymize`, `~/.local/share/nymize`), see [config.md](config.md).
+- Open at login: a launch agent in `~/Library/LaunchAgents`.
+
+## Privacy
+
+- The app makes no network connections: no updates, no telemetry. Its
+  window loads only files from inside the app.
+- It reads the clipboard only when you choose Redact or Restore clipboard,
+  and writes back only the result.
+- It keeps no copy of your text and writes no logs.
+- A clipboard manager or Universal Clipboard may already have a copy of
+  what you copied before you redacted it.
+
+## Limits
+
+- Not notarized: see Install. Signing and a Homebrew cask are planned.
+- Text only: images and PDFs in the clipboard are not scanned.
+- Restore needs the vault that redacted the text (see above).
+
+## Manual check (release checklist)
+
+On a Mac, with the dmg from the release:
+
+1. Install as above; the icon appears in the menu bar, no Dock icon.
+2. Copy `password=` followed by any 12 random letters and digits; press
+   ⌃⌥⌘R; paste: it reads `password=<PASSWORD_1>` and the menu bar showed
+   `✓ 1`.
+3. Copy that line; press ⌃⌥⌘U; paste: the original line is back.
+4. Open nymize…: paste text with an email address, Redact; the finding is
+   listed and highlighted; Copy, then Restore gives the original.
+5. Drop a file from a folder with a `.nymize.toml` that sets
+   `level = "strict"`: the project's rules apply.
+6. Install command line tool…; in a new terminal `nymize --version` prints
+   the app's version.
+7. Toggle Open at login; log out and in.

@@ -1,0 +1,56 @@
+//! `nymize-desktop --self-test`: redact and restore fake text through the
+//! bundled CLI, in throwaway config and data directories (never the user's
+//! vault or keychain). Used by the Release workflow on the built app.
+
+use std::io::Write;
+
+use crate::cli::{Cli, Opts};
+
+pub fn run() -> i32 {
+    let mut err = std::io::stderr().lock();
+    match check() {
+        Ok(msg) => {
+            let _ = writeln!(err, "self-test passed: {msg}");
+            0
+        }
+        Err(e) => {
+            let _ = writeln!(err, "self-test FAILED: {e}");
+            1
+        }
+    }
+}
+
+fn check() -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("nymize-selftest-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let result = check_in(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
+fn check_in(dir: &std::path::Path) -> Result<String, String> {
+    let cli = Cli::bundled()?
+        .with_env("NYMIZE_CONFIG_DIR", dir.join("config"))
+        .with_env("NYMIZE_DATA_DIR", dir.join("data"))
+        .with_env("NYMIZE_NO_KEYCHAIN", "1");
+    let version = cli.version()?;
+    // Fake values, assembled here so no secret-shaped string is committed.
+    let password = ["Xk9p", "Q2mZ", "7vLr"].concat();
+    let text = format!("db password={password}\nmail jane.doe@acme-corp.io\n");
+    let opts = Opts {
+        cwd: dir.to_path_buf(),
+        level: None,
+    };
+    let r = cli.redact(&text, &opts)?;
+    if r.output.contains(&password) || r.replaced < 2 {
+        return Err(format!("redaction kept a value ({} replaced)", r.replaced));
+    }
+    let u = cli.restore(&r.output, &opts)?;
+    if u.output != text || !u.unknown.is_empty() {
+        return Err("restore did not give back the original text".into());
+    }
+    Ok(format!(
+        "{version}, {} values replaced and restored",
+        r.replaced
+    ))
+}
