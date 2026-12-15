@@ -37,7 +37,7 @@ itself reveal that two places refer to the same thing.
 | What | Where | Protection |
 |---|---|---|
 | Vault: placeholder → original value, created and last-used time | `~/.local/share/nymize/vaults/<id>.vault`; `<id>` is the first 32 hex characters of SHA-256 of the project's canonical path, or `global` | XChaCha20-Poly1305 with a random 256-bit key; header authenticated; file mode 0600; written atomically under an exclusive lock |
-| Vault key | OS keychain via Secret Service (`secret-tool`, service `nymize`, account `vault-key-v1`); if none is available, `~/.local/share/nymize/vault.key` | Key file mode 0600; `nymize` warns when the file is used |
+| Vault key | OS keychain, service `nymize`, account `vault-key-v1`: the login keychain on macOS (`/usr/bin/security`), the Secret Service on Linux (`secret-tool`); if none is available, `~/.local/share/nymize/vault.key` | Key file mode 0600; `nymize` warns when the file is used |
 | Expiry | Entries unused for longer than the TTL (default 7 days) are removed when the vault is opened; an empty vault file is deleted | `nymize vault clear` deletes a vault at once |
 | Trust store | `~/.local/share/nymize/trust.toml` | Paths and SHA-256 of trusted `.nymize.toml` files; no values |
 | Safe list | `[safe] hashes` in your config | `sha256:<hex>` of a value: not reversible in general, but a short or guessable value can be found by trying candidates |

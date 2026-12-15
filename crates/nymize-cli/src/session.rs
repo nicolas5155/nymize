@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use nymize_core::{Client, Engine, ScanContext};
 use nymize_platform::keys::random_bytes;
 use nymize_platform::{
-    Dirs, GLOBAL, KeySource, Keychain, LoadOptions, Loaded, NoKeychain, SecretTool, hash_key, load,
-    vault_key,
+    Dirs, GLOBAL, KeySource, Keychain, LoadOptions, Loaded, MacKeychain, NoKeychain, SecretTool,
+    hash_key, load, vault_key,
 };
 use nymize_vault::Key;
 
@@ -55,6 +55,8 @@ pub fn dirs() -> Result<Dirs> {
 pub fn keychain(global: &Global) -> Box<dyn Keychain> {
     if global.no_keychain {
         Box::new(NoKeychain)
+    } else if cfg!(target_os = "macos") {
+        Box::new(MacKeychain::default())
     } else {
         Box::new(SecretTool)
     }

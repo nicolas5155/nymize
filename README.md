@@ -68,12 +68,16 @@ repository). To check by hand: `gh attestation verify nymize-<target>.tar.gz
 cargo install --git https://github.com/nicolas5155/nymize nymize-cli
 ```
 
-This puts `nymize` in `~/.cargo/bin`. On macOS the vault key is kept in a
-0600 key file (the OS keychain is used on Linux only).
+This puts `nymize` in `~/.cargo/bin`.
+
+The vault key is kept in the OS keychain: the login keychain on macOS
+(in releases after v0.2.1), the Secret Service on Linux. On macOS, a key file left by an
+earlier version is moved into the keychain the first time nymize needs the
+key.
 
 Optional:
-- `secret-tool` (package `libsecret-tools`) to keep the vault key in the
-  OS keychain. Without it, the key is a 0600 file and `nymize` says so.
+- Linux: `secret-tool` (package `libsecret-tools`) to keep the vault key in
+  the OS keychain. Without it, the key is a 0600 file and `nymize` says so.
 - `wl-clipboard` (Wayland) or `xclip` / `xsel` (X11) for `--clipboard`.
 
 ## Quick start

@@ -14,7 +14,7 @@ pub mod truststore;
 pub mod vault;
 
 pub use dirs::Dirs;
-pub use keys::{KeySource, Keychain, NoKeychain, SecretTool, hash_key, vault_key};
+pub use keys::{KeySource, Keychain, MacKeychain, NoKeychain, SecretTool, hash_key, vault_key};
 pub use load::{LoadError, LoadOptions, Loaded, ProjectConfig, load};
 pub use project::Project;
 pub use truststore::TrustStore;

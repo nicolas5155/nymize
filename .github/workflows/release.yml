@@ -52,6 +52,21 @@ jobs:
         run: cargo test --workspace --locked --no-fail-fast --target ${{ matrix.target }}
       - name: Build
         run: cargo build --release --locked -p nymize-cli --target ${{ matrix.target }}
+      - name: Vault key in the macOS keychain
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p nymize-platform --lib --locked --target ${{ matrix.target }} -- --ignored real_mac_keychain
+          # The built binary: a redaction creates the key in the keychain,
+          # not in a key file.
+          export NYMIZE_DATA_DIR=$RUNNER_TEMP/nymize-data NYMIZE_CONFIG_DIR=$RUNNER_TEMP/nymize-cfg
+          bin=target/${{ matrix.target }}/release/nymize
+          printf 'password=Xk9pQ2mZ7vLr\n' | "$bin" >/dev/null
+          "$bin" vault status | tee status.txt
+          grep -q '^key: *OS keychain$' status.txt
+          test ! -e "$NYMIZE_DATA_DIR/vault.key"
+          security delete-generic-password -s nymize -a vault-key-v1 >/dev/null
       - name: Check the Linux binary is static and runs on Alpine
         if: runner.os == 'Linux'
         shell: bash

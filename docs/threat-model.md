@@ -76,6 +76,11 @@ a malicious agent that tries to get data out on purpose.
 - The vault holds the original values, encrypted with a key in the OS
   keychain, or in a 0600 key file when no keychain is available. Anyone
   who can read your files and that key can read the vault.
+- The keychain protects the key at rest (encrypted, locked when you are
+  logged out, never in a backup as plain text), not from other programs
+  running as you: on Linux any of them can ask the Secret Service, and on
+  macOS the key is stored by Apple's `security` tool, so any program that
+  runs `security find-generic-password` gets it without a prompt.
 - Safe-list hashes are plain SHA-256: a short or guessable value can be
   recovered by trying candidates.
 - The clipboard (when used) holds the cleaned prompt, which contains no
