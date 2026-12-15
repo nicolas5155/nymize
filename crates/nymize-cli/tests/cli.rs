@@ -179,6 +179,19 @@ fn unredact_round_trip_and_strict() {
     // Placeholders from another vault are unknown here.
     let u = e.run(&["--vault", "other", "unredact"], Some(&clean));
     assert_eq!(u.stdout, clean);
+
+    // JSON: the output plus counts, nothing on stderr; --strict still exits 3.
+    let input = format!("{clean}and <NOPE_3>\n");
+    let u = e.run(&["--json", "unredact", "--strict"], Some(&input));
+    assert_eq!((u.code, u.stderr.as_str()), (3, ""), "{}", u.stderr);
+    let doc: serde_json::Value = serde_json::from_str(&u.stdout).unwrap();
+    assert_eq!(doc["version"], 1);
+    assert_eq!(doc["output"], format!("{text}and <NOPE_3>\n"));
+    assert!(doc["restored"].as_u64().unwrap() > 0);
+    assert_eq!(doc["unknown"], serde_json::json!(["<NOPE_3>"]));
+    assert!(doc["vault"].is_string());
+    let u = e.run(&["--json", "unredact", "--clipboard"], None);
+    assert_eq!(u.code, 2, "{}", u.stderr);
 }
 
 #[test]
