@@ -71,7 +71,7 @@ cargo install --git https://github.com/nicolas5155/nymize nymize-cli
 This puts `nymize` in `~/.cargo/bin`.
 
 The vault key is kept in the OS keychain: the login keychain on macOS
-(in releases after v0.2.1), the Secret Service on Linux. On macOS, a key file left by an
+(from v0.3.0), the Secret Service on Linux. On macOS, a key file left by an
 earlier version is moved into the keychain the first time nymize needs the
 key.
 
