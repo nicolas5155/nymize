@@ -38,11 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
-      - name: macOS app (its own workspace and deny.toml)
+      - name: macOS app (its own workspace; uses apps/desktop/deny.toml)
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: ./apps/desktop/Cargo.toml
-          command-arguments: --config apps/desktop/deny.toml
 
   app:
     # The macOS app (apps/desktop, its own Cargo workspace). The Release
