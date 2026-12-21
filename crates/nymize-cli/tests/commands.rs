@@ -481,3 +481,86 @@ fn setup_claude_code() {
     assert_eq!(o.code, 3, "{}", o.stderr);
     assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{ not json");
 }
+
+// ------------------------------------------------------------ safe, terms, rules on/off
+
+#[test]
+fn safe_terms_and_rule_toggles() {
+    let e = Env::new();
+    let mail = fake("{{gen:lower6}}.{{gen:lower5}}@corp-mail.example.net", 7);
+    let text = format!("contact {mail} about Project Larkspur\n");
+    let rules = |stdin: &str| -> Vec<String> {
+        let o = e.run(&["--json", "scan"], Some(stdin));
+        let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+        v["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["rule_id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let user = || std::fs::read_to_string(e.tmp.path().join("cfg/config.toml")).unwrap();
+    assert_eq!(rules(&text), ["pii.email"]);
+
+    // safe add: only the hash is stored, nothing echoes the value.
+    let o = e.run(&["safe", "add"], Some(&format!("{mail}\n")));
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(!o.stdout.contains(&mail) && !o.stderr.contains(&mail));
+    assert!(o.stderr.contains("1 safe value added to"), "{}", o.stderr);
+    assert!(
+        !user().contains(&mail) && user().contains("sha256:"),
+        "{}",
+        user()
+    );
+    assert!(rules(&text).is_empty());
+    // Adding again changes nothing; remove brings the finding back.
+    let o = e.run(&["--json", "safe", "add"], Some(&mail));
+    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    assert_eq!(
+        (v["changed"].as_u64(), v["total"].as_u64()),
+        (Some(0), Some(1))
+    );
+    assert_eq!(e.run(&["-q", "safe", "remove"], Some(&mail)).code, 0);
+    assert_eq!(rules(&text), ["pii.email"]);
+
+    // terms: NUL-separated input, case-insensitive duplicates, remove.
+    let o = e.run(
+        &["terms", "add", "-0"],
+        Some("Project Larkspur\0project larkspur\0"),
+    );
+    assert!(o.stderr.contains("1 term added to"), "{}", o.stderr);
+    assert_eq!(rules(&text), ["pii.email", "term"]);
+    assert_eq!(
+        e.run(&["-q", "terms", "remove"], Some("PROJECT LARKSPUR\n"))
+            .code,
+        0
+    );
+    assert_eq!(rules(&text), ["pii.email"]);
+    // In the project file, with a warning that it is stored as written.
+    let o = e.run(&["terms", "add", "--project"], Some("Project Larkspur\n"));
+    assert!(o.stderr.contains("stored as written"), "{}", o.stderr);
+    assert!(
+        std::fs::read_to_string(e.proj.join(".nymize.toml"))
+            .unwrap()
+            .contains("Project Larkspur")
+    );
+    std::fs::remove_file(e.proj.join(".nymize.toml")).unwrap();
+
+    // rules disable / enable.
+    let o = e.run(&["rules", "disable", "pii.email"], None);
+    assert!(
+        o.stderr.contains("1 disabled rule added to"),
+        "{}",
+        o.stderr
+    );
+    assert!(rules(&text).is_empty());
+    assert!(user().contains("disable = [\"pii.email\"]"), "{}", user());
+    assert_eq!(e.run(&["-q", "rules", "enable", "pii.email"], None).code, 0);
+    assert_eq!(rules(&text), ["pii.email"]);
+    let o = e.run(&["rules", "disable", "no.such-rule"], None);
+    assert_eq!(o.code, 2, "{}", o.stderr);
+
+    // Errors: no values, too long.
+    assert_eq!(e.run(&["safe", "add"], Some("\n\n")).code, 2);
+    assert_eq!(e.run(&["terms", "add"], Some(&"x".repeat(5000))).code, 2);
+}

@@ -7,6 +7,9 @@
   hosts.
 - It never prints, logs or stores a raw value it found, except in the
   encrypted vault (for `unredact`) and as hashes you choose to safe-list.
+  Terms you add (`[terms]`, `nymize terms add`, the Mac app's Always
+  redact selection) are the exception: they are values you choose to
+  hide, saved as written in your config so they can be found literally.
   Messages show masked previews such as `sk-pr…4bc` or `••••(8)`.
 - Reversible redaction is **pseudonymization, not anonymization**.
 
@@ -40,6 +43,7 @@ itself reveal that two places refer to the same thing.
 | Vault key | OS keychain, service `nymize`, account `vault-key-v1`: the login keychain on macOS (`/usr/bin/security`), the Secret Service on Linux (`secret-tool`); if none is available, `~/.local/share/nymize/vault.key` | Key file mode 0600; `nymize` warns when the file is used |
 | Expiry | Entries unused for longer than the TTL (default 7 days) are removed when the vault is opened; an empty vault file is deleted | `nymize vault clear` deletes a vault at once |
 | Trust store | `~/.local/share/nymize/trust.toml` | Paths and SHA-256 of trusted `.nymize.toml` files; no values |
+| Terms | `[terms] values` in your config | Saved as written, like the rest of the file; the file is not encrypted |
 | Safe list | `[safe] hashes` in your config | `sha256:<hex>` of a value: not reversible in general, but a short or guessable value can be found by trying candidates |
 | Claude Code: blocked prompts | `~/.local/share/nymize/claude-code/pending.json` | SHA-256 of the prompt, time and action; at most 20 entries, 10 minutes; mode 0600 |
 | macOS app preferences | `~/Library/Application Support/dev.nymize.app/settings.json` | Level, project folder, shortcuts on/off; no text. The app makes no network connections and reads the clipboard only when you choose Redact or Restore clipboard |

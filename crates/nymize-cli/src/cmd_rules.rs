@@ -25,6 +25,8 @@ pub fn run(base: &Base, cmd: &RulesCommand) -> Result<ExitCode> {
         RulesCommand::List(a) => list(base, a),
         RulesCommand::Test(a) => test(base, a),
         RulesCommand::Add(a) => add(base, a),
+        RulesCommand::Disable(a) => crate::cmd_lists::rules_toggle(base, a, false),
+        RulesCommand::Enable(a) => crate::cmd_lists::rules_toggle(base, a, true),
     }
 }
 

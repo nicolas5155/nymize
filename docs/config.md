@@ -163,6 +163,25 @@ Values listed here are never reported:
 | `paths` | Files (globs) that are never scanned for findings. |
 | `[[safe.rules]]` | Per rule: `rule` id with `regexes`, `stopwords` (substring), `hashes`, `paths`. |
 
+### Changing lists from the command line
+
+These commands edit your user config (or, with `--project`, the
+project's `.nymize.toml`) and keep its comments and layout. Values come
+from stdin, one per line (`-0`: separated by NUL bytes), or are typed
+hidden on a terminal, so they never appear in your shell history or in
+process listings. Nothing prints them.
+
+| Command | Changes |
+|---|---|
+| `nymize safe add` / `remove` | `[safe] hashes`: stores the SHA-256 of each value, not the value. |
+| `nymize terms add` / `remove` | `[terms] values`: stored as written (terms are matched literally). In a committed `.nymize.toml`, everyone with the repository can read them, so the default is your user config. |
+| `nymize rules disable ID…` / `enable ID…` | `disable`. |
+
+A project file's `[safe]` and `disable` entries apply only after
+`nymize trust` (see below). With `--json`, each command prints
+`{"version": 1, "file": …, "changed": …, "total": …}`. The Mac app uses
+these commands for its Ignore and Always redact actions.
+
 Documentation values (AWS `…EXAMPLE` keys, RFC 5737 IP ranges, RFC 2606
 domains, 555-01xx phone numbers, published test card numbers) are
 already treated as examples. Card, phone, national ID and IBAN matches

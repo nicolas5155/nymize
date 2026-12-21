@@ -16,6 +16,7 @@ mod cfgfile;
 mod cmd_config;
 mod cmd_explain;
 mod cmd_hook;
+mod cmd_lists;
 mod cmd_redact;
 mod cmd_rules;
 mod cmd_scan;
@@ -54,6 +55,8 @@ fn main() -> ExitCode {
         // Commands that only read or change configuration.
         Some(Command::Rules(c)) => cmd_rules::run(&b, c),
         Some(Command::Trust(a)) => cmd_trust::run(&b, a),
+        Some(Command::Safe(c)) => cmd_lists::safe(&b, c),
+        Some(Command::Terms(c)) => cmd_lists::terms(&b, c),
         Some(Command::Config(c)) => cmd_config::run(&b, c),
         Some(Command::Vault(c)) => cmd_vault::run(&b, c),
         Some(Command::Setup(c)) => cmd_setup::run(&b, c),

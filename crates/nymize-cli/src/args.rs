@@ -171,6 +171,12 @@ pub enum Command {
     Rules(RulesCommand),
     /// Allow this project's .nymize.toml to weaken protection.
     Trust(TrustArgs),
+    /// Values that are never reported (stored as SHA-256 hashes).
+    #[command(subcommand)]
+    Safe(ListCommand),
+    /// Literal values that are always hidden ([terms] values).
+    #[command(subcommand)]
+    Terms(ListCommand),
     /// Show the effective configuration or its JSON schema.
     #[command(subcommand)]
     Config(ConfigCommand),
@@ -219,6 +225,41 @@ pub enum RulesCommand {
     Test(RulesTestArgs),
     /// Create a rule from a sample value (interactive).
     Add(RulesAddArgs),
+    /// Turn rules off (adds them to `disable`).
+    Disable(RulesToggleArgs),
+    /// Turn rules back on (removes them from `disable`).
+    Enable(RulesToggleArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct RulesToggleArgs {
+    /// Rule ids (`nymize rules list`).
+    #[arg(value_name = "ID", required = true)]
+    pub ids: Vec<String>,
+
+    #[command(flatten)]
+    pub scope: Scope,
+}
+
+/// `nymize safe` and `nymize terms`.
+#[derive(Debug, Subcommand)]
+pub enum ListCommand {
+    /// Add values, read from stdin (one per line) or typed hidden on a terminal.
+    Add(ListValuesArgs),
+    /// Remove values, read like `add`.
+    Remove(ListValuesArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ListValuesArgs {
+    /// Values on stdin are separated by NUL bytes instead of newlines (for
+    /// values that contain line breaks).
+    #[arg(long, short = '0')]
+    pub null: bool,
+
+    /// Your user config (the default) or this project's .nymize.toml.
+    #[command(flatten)]
+    pub scope: Scope,
 }
 
 #[derive(Debug, Args)]

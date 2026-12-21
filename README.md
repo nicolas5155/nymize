@@ -113,6 +113,9 @@ Exit codes: 0 ok, 1 findings at or above `--fail-on`, 2 usage error,
 nymize config show                   # effective settings and where each comes from
 nymize rules add                     # create a rule for your own token format
 nymize rules test                    # run the inline tests of every rule
+nymize rules disable pii.phone       # turn a rule off (enable turns it back on)
+nymize safe add < values.txt         # never report these values (stores hashes)
+nymize terms add                     # always hide a value nymize misses (typed hidden)
 ```
 
 Settings live in `~/.config/nymize/config.toml` (yours) and
