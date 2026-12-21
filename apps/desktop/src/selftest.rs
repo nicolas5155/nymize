@@ -41,7 +41,7 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
         cwd: dir.to_path_buf(),
         level: None,
     };
-    let r = cli.redact(&text, &opts)?;
+    let r = cli.redact(&text, &opts, &[])?;
     if r.output.contains(&password) || r.replaced < 2 {
         return Err(format!("redaction kept a value ({} replaced)", r.replaced));
     }
@@ -49,8 +49,24 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     if u.output != text || !u.unknown.is_empty() {
         return Err("restore did not give back the original text".into());
     }
+    let replaced = r.replaced;
+    // Always ignore the address, always hide a term; then undo both.
+    let mail = "jane.doe@acme-corp.io".to_owned();
+    let term = "Project Larkspur".to_owned();
+    let text = format!("{mail} works on {term}\n");
+    cli.safe(std::slice::from_ref(&mail), true, &opts)?;
+    cli.terms(std::slice::from_ref(&term), true, &opts)?;
+    let r = cli.redact(&text, &opts, &[])?;
+    if !r.output.contains(&mail) || r.output.contains(&term) {
+        return Err("the safe value or the term did not apply".into());
+    }
+    cli.safe(std::slice::from_ref(&mail), false, &opts)?;
+    cli.terms(std::slice::from_ref(&term), false, &opts)?;
+    let r = cli.redact(&text, &opts, &[])?;
+    if r.output.contains(&mail) || !r.output.contains(&term) {
+        return Err("removing the safe value or the term did not apply".into());
+    }
     Ok(format!(
-        "{version}, {} values replaced and restored",
-        r.replaced
+        "{version}, {replaced} values replaced and restored, ignore and always-redact work"
     ))
 }

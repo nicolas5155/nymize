@@ -114,7 +114,8 @@ mark.active { outline: 2px solid var(--accent); }
 .findings ol { list-style: none; margin: 0; padding: 0; }
 .findings li {
   display: grid;
-  grid-template-columns: 70px 90px 1fr minmax(120px, 1fr) 60px;
+  grid-template-columns: 70px 90px 1fr minmax(120px, 1fr) 70px 150px;
+  align-items: center;
   gap: 10px;
   padding: 4px 6px;
   border-bottom: 1px solid var(--line);
@@ -130,3 +131,12 @@ mark.active { outline: 2px solid var(--accent); }
 
 footer { border-top: 1px solid var(--line); color: var(--muted); min-height: 32px; }
 footer.error { color: #c0392b; }
+
+.findings li.skipped > :not(.actions) { opacity: 0.55; text-decoration: line-through; }
+.findings .actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.findings .actions select { padding: 1px 6px; }
+mark.skipped { background: transparent; outline: 1px dotted var(--muted); }
+
+.changes { list-style: none; margin: 0 0 6px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.changes li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.changes[hidden] { display: none; }

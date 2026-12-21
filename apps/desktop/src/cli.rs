@@ -40,6 +40,27 @@ pub struct FindingView {
     pub line: Option<u64>,
     pub start: usize,
     pub end: usize,
+    /// Findings with the same rule and the same value share a group, so the
+    /// window can list them once and ignore them together.
+    pub group: usize,
+    /// Left as it is in this run (the user chose "Ignore this time").
+    pub skipped: bool,
+}
+
+/// A value to leave as it is in one run: the rule that found it and the
+/// exact text.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct Skip {
+    pub rule_id: String,
+    pub value: String,
+}
+
+/// What a `nymize safe|terms|rules` change did.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ListChange {
+    pub file: String,
+    pub changed: u64,
+    pub total: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -128,19 +149,48 @@ impl Cli {
     }
 
     /// Redacts `text` as the CLI would for an AI tool (`--client agent`).
-    pub fn redact(&self, text: &str, opts: &Opts) -> Result<Redaction, String> {
+    /// Findings matching `skip` are left as they are in the output.
+    pub fn redact(&self, text: &str, opts: &Opts, skip: &[Skip]) -> Result<Redaction, String> {
         let out = self.run(&["--json", "--client", "agent"], opts, text.as_bytes())?;
         let doc: RedactDoc = parse(&out)?;
         if doc.version != 1 {
             return Err(format!("unsupported nymize output version {}", doc.version));
         }
+        let value = |f: &RedactFinding| text.get(f.start..f.end).unwrap_or_default();
+        let skipped: Vec<bool> = doc
+            .findings
+            .iter()
+            .map(|f| {
+                skip.iter()
+                    .any(|s| s.rule_id == f.rule_id && s.value == value(f))
+            })
+            .collect();
+        let output = if skipped.contains(&true) {
+            rebuild(text, &doc.findings, &skipped)?
+        } else {
+            doc.output
+        };
+        let mut groups: Vec<(&str, &str)> = Vec::new();
+        let group: Vec<usize> = doc
+            .findings
+            .iter()
+            .map(|f| {
+                let key = (f.rule_id.as_str(), value(f));
+                groups.iter().position(|g| *g == key).unwrap_or_else(|| {
+                    groups.push(key);
+                    groups.len() - 1
+                })
+            })
+            .collect();
+        drop(groups);
         let offsets: Vec<usize> = doc.findings.iter().flat_map(|f| [f.start, f.end]).collect();
         let utf16 = utf16_offsets(text, &offsets);
-        let findings = doc
+        let findings: Vec<FindingView> = doc
             .findings
             .into_iter()
             .zip(utf16.chunks(2))
-            .map(|(f, o)| FindingView {
+            .zip(group.into_iter().zip(skipped))
+            .map(|((f, o), (group, skipped))| FindingView {
                 rule_id: f.rule_id,
                 category: f.category,
                 severity: f.severity,
@@ -150,14 +200,66 @@ impl Cli {
                 line: f.line,
                 start: o[0],
                 end: o[1],
+                group,
+                skipped,
             })
             .collect();
+        let replaced = findings
+            .iter()
+            .filter(|f| f.replacement.is_some() && !f.skipped)
+            .count() as u64;
         Ok(Redaction {
-            output: doc.output,
+            output,
             findings,
-            replaced: doc.summary.replaced,
+            replaced: if skip.is_empty() {
+                doc.summary.replaced
+            } else {
+                replaced
+            },
             vault: doc.vault,
         })
+    }
+
+    /// `nymize safe add|remove`: values that are never reported. The CLI
+    /// stores only their SHA-256 hashes, in the user config.
+    pub fn safe(&self, values: &[String], add: bool, opts: &Opts) -> Result<ListChange, String> {
+        self.list("safe", values, add, opts)
+    }
+
+    /// `nymize terms add|remove`: literal values that are always hidden, in
+    /// the user config.
+    pub fn terms(&self, values: &[String], add: bool, opts: &Opts) -> Result<ListChange, String> {
+        self.list("terms", values, add, opts)
+    }
+
+    /// `nymize rules disable|enable ID`, in the user config.
+    pub fn toggle_rule(&self, id: &str, enable: bool, opts: &Opts) -> Result<ListChange, String> {
+        let verb = if enable { "enable" } else { "disable" };
+        let out = self.run(&["--json", "rules", verb, "--user", "--", id], opts, b"")?;
+        parse_change(&out)
+    }
+
+    fn list(
+        &self,
+        what: &str,
+        values: &[String],
+        add: bool,
+        opts: &Opts,
+    ) -> Result<ListChange, String> {
+        if values.is_empty() {
+            return Err("nothing selected".into());
+        }
+        if values.iter().any(|v| v.contains('\0')) {
+            return Err("values cannot contain NUL characters".into());
+        }
+        let verb = if add { "add" } else { "remove" };
+        let stdin = values.join("\0");
+        let out = self.run(
+            &["--json", what, verb, "--user", "-0"],
+            opts,
+            stdin.as_bytes(),
+        )?;
+        parse_change(&out)
     }
 
     /// Puts the values behind known placeholders back.
@@ -237,6 +339,46 @@ impl Cli {
             msg
         })
     }
+}
+
+#[derive(Deserialize)]
+struct ChangeDoc {
+    version: u32,
+    #[serde(flatten)]
+    change: ListChange,
+}
+
+fn parse_change(out: &[u8]) -> Result<ListChange, String> {
+    let doc: ChangeDoc = parse(out)?;
+    if doc.version != 1 {
+        return Err(format!("unsupported nymize output version {}", doc.version));
+    }
+    Ok(doc.change)
+}
+
+/// The cleaned text with the `skipped` findings left as they are: every
+/// other replaced finding gets its replacement (the CLI's own output is
+/// exactly this with nothing skipped). Spans are byte offsets into `text`
+/// and do not overlap.
+fn rebuild(text: &str, findings: &[RedactFinding], skipped: &[bool]) -> Result<String, String> {
+    let mut order: Vec<usize> = (0..findings.len()).collect();
+    order.sort_by_key(|&i| findings[i].start);
+    let mut out = String::with_capacity(text.len());
+    let mut pos = 0;
+    for i in order {
+        let f = &findings[i];
+        let Some(r) = f.replacement.as_deref().filter(|_| !skipped[i]) else {
+            continue;
+        };
+        let (Some(before), true) = (text.get(pos..f.start), f.end <= text.len()) else {
+            return Err("unexpected output from nymize: finding spans do not fit the text".into());
+        };
+        out.push_str(before);
+        out.push_str(r);
+        pos = f.end;
+    }
+    out.push_str(text.get(pos..).unwrap_or_default());
+    Ok(out)
 }
 
 fn parse<'a, T: Deserialize<'a>>(out: &'a [u8]) -> Result<T, String> {
@@ -323,6 +465,8 @@ mod tests {
             line: Some(1),
             start: 0,
             end: 1,
+            group: 0,
+            skipped: false,
         }
     }
 
@@ -380,7 +524,7 @@ JSON"#,
             cwd: d.path().into(),
             level: Some("strict".into()),
         };
-        let r = cli.redact("é abc123\n", &opts).unwrap();
+        let r = cli.redact("é abc123\n", &opts, &[]).unwrap();
         assert_eq!(r.output, "é <SECRET_1>\n");
         assert_eq!(r.replaced, 1);
         assert_eq!(r.vault.as_deref(), Some("global"));
@@ -391,6 +535,117 @@ JSON"#,
             "--level\nstrict\n--json\n--client\nagent\n"
         );
         assert_eq!(std::fs::read_to_string(&stdin).unwrap(), "é abc123\n");
+    }
+
+    /// Two findings of one value and one of another, like `nymize --json`.
+    #[cfg(unix)]
+    fn three_findings(d: &Path) -> Cli {
+        let f = |start: usize, end: usize, r: &str| {
+            format!(
+                r#"{{"rule_id":"pii.email","category":"email","severity":"medium","action":"redact","start":{start},"end":{end},"line":1,"preview":"a…b","replacement":"{r}"}}"#
+            )
+        };
+        let findings = [f(0, 3, "<E_1>"), f(4, 7, "<E_2>"), f(8, 11, "<E_1>")].join(",");
+        fake(
+            d,
+            &format!(
+                "cat > /dev/null\ncat <<'JSON'\n{{\"version\":1,\"output\":\"<E_1> <E_2> <E_1>\",\"findings\":[{findings}],\"summary\":{{\"replaced\":3}},\"vault\":\"global\"}}\nJSON"
+            ),
+        )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn same_values_share_a_group_and_can_be_skipped() {
+        let d = tempfile::tempdir().unwrap();
+        let cli = three_findings(d.path());
+        let text = "aaa bbb aaa";
+        let r = cli.redact(text, &Opts::default(), &[]).unwrap();
+        let groups: Vec<usize> = r.findings.iter().map(|f| f.group).collect();
+        assert_eq!(groups, [0, 1, 0]);
+        assert_eq!(r.output, "<E_1> <E_2> <E_1>");
+
+        let skip = [Skip {
+            rule_id: "pii.email".into(),
+            value: "aaa".into(),
+        }];
+        let r = cli.redact(text, &Opts::default(), &skip).unwrap();
+        assert_eq!(r.output, "aaa <E_2> aaa");
+        assert_eq!(r.replaced, 1);
+        let skipped: Vec<bool> = r.findings.iter().map(|f| f.skipped).collect();
+        assert_eq!(skipped, [true, false, true]);
+        // Another rule's id does not match.
+        let other = [Skip {
+            rule_id: "pii.phone".into(),
+            value: "aaa".into(),
+        }];
+        assert_eq!(
+            cli.redact(text, &Opts::default(), &other).unwrap().replaced,
+            3
+        );
+    }
+
+    #[test]
+    fn rebuild_matches_the_cli_and_checks_spans() {
+        let f = |start, end, r: Option<&str>| RedactFinding {
+            rule_id: "r".into(),
+            category: "c".into(),
+            severity: "high".into(),
+            action: "redact".into(),
+            preview: "p".into(),
+            replacement: r.map(Into::into),
+            line: None,
+            start,
+            end,
+        };
+        // Unsorted, with a kept (warn) finding in between.
+        let fs = [f(7, 10, Some("<B>")), f(0, 2, Some("<A>")), f(4, 6, None)];
+        assert_eq!(
+            rebuild("é1 xy zzz!", &fs, &[false; 3]).unwrap(),
+            "<A>1 xy <B>!"
+        );
+        assert_eq!(
+            rebuild("é1 xy zzz!", &fs, &[true, false, false]).unwrap(),
+            "<A>1 xy zzz!"
+        );
+        assert!(rebuild("short", &[f(2, 40, Some("<X>"))], &[false]).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn list_changes_send_values_on_stdin() {
+        let d = tempfile::tempdir().unwrap();
+        let args = d.path().join("args");
+        let stdin = d.path().join("stdin");
+        let cli = fake(
+            d.path(),
+            &format!(
+                r#"printf '%s\n' "$@" > {args}; cat > {stdin}; echo '{{"version":1,"file":"~/.config/nymize/config.toml","changed":2,"total":5}}'"#,
+                args = args.display(),
+                stdin = stdin.display()
+            ),
+        );
+        let values = ["a b".to_owned(), "c\nd".to_owned()];
+        let c = cli.safe(&values, true, &Opts::default()).unwrap();
+        assert_eq!((c.changed, c.total), (2, 5));
+        assert_eq!(
+            std::fs::read_to_string(&args).unwrap(),
+            "--json\nsafe\nadd\n--user\n-0\n"
+        );
+        assert_eq!(std::fs::read(&stdin).unwrap(), b"a b\0c\nd");
+        cli.terms(&values[..1], false, &Opts::default()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&args).unwrap(),
+            "--json\nterms\nremove\n--user\n-0\n"
+        );
+        cli.toggle_rule("pii.phone", false, &Opts::default())
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&args).unwrap(),
+            "--json\nrules\ndisable\n--user\n--\npii.phone\n"
+        );
+        assert!(cli.safe(&[], true, &Opts::default()).is_err());
+        assert!(cli.safe(&["a\0b".into()], true, &Opts::default()).is_err());
     }
 
     #[cfg(unix)]
@@ -411,7 +666,7 @@ JSON"#,
     fn errors_carry_the_cli_message() {
         let d = tempfile::tempdir().unwrap();
         let cli = fake(d.path(), "echo 'nymize: vault key: locked' >&2; exit 5");
-        let e = cli.redact("x", &Opts::default()).unwrap_err();
+        let e = cli.redact("x", &Opts::default(), &[]).unwrap_err();
         assert_eq!(e, "nymize: vault key: locked");
         let cli = fake(d.path(), "exit 4");
         assert!(
@@ -421,7 +676,7 @@ JSON"#,
         );
         let cli = fake(d.path(), "echo not json");
         assert!(
-            cli.redact("x", &Opts::default())
+            cli.redact("x", &Opts::default(), &[])
                 .unwrap_err()
                 .contains("unexpected output")
         );

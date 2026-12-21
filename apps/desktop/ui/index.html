@@ -44,7 +44,10 @@
     <section class="pane">
       <div class="pane-head">
         <h2>Input</h2>
-        <button id="edit" type="button" hidden>Edit</button>
+        <span>
+          <button id="add-term" type="button" title="Select text nymize missed, then click: it is always hidden from now on (saved in your nymize config)">Always redact selection</button>
+          <button id="edit" type="button" hidden>Edit</button>
+        </span>
       </div>
       <textarea id="input" spellcheck="false" placeholder="Paste text, or drop a file here."></textarea>
       <div id="highlight" class="text-view" hidden></div>
@@ -67,6 +70,7 @@
 
   <section class="findings">
     <h2>Findings <span id="count" class="muted"></span></h2>
+    <ul id="changes" class="changes" hidden></ul>
     <ol id="findings"></ol>
   </section>
 

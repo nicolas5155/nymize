@@ -14,6 +14,14 @@ const highlight = $("highlight");
 // (.nymize.toml and vault) for redact and restore.
 let file = null;
 
+// Values left as they are in this run ("Ignore → This time"): rule id and
+// exact text. Cleared when the input changes.
+let skip = [];
+// The text and findings of the last redaction (for the Ignore actions).
+let last = null;
+// Changes saved to the nymize config in this window, each with an undo.
+let changes = [];
+
 function status(msg, isError = false) {
   const el = $("status");
   el.textContent = msg;
@@ -63,9 +71,11 @@ function renderHighlight(text, findings) {
       if (f.start < pos) return; // overlaps are resolved by nymize; be safe
       highlight.append(document.createTextNode(text.slice(pos, f.start)));
       const m = document.createElement("mark");
-      m.className = f.replacement ? f.severity : "kept";
+      m.className = f.skipped ? "skipped" : f.replacement ? f.severity : "kept";
       m.dataset.index = String(f.i);
-      m.title = `${f.rule_id} · ${f.preview}${f.replacement ? " → " + f.replacement : " (kept)"}`;
+      m.title = `${f.rule_id} · ${f.preview}${
+        f.skipped ? " (ignored this time)" : f.replacement ? " → " + f.replacement : " (kept)"
+      }`;
       m.textContent = text.slice(f.start, f.end);
       highlight.append(m);
       pos = f.end;
@@ -76,26 +86,166 @@ function renderHighlight(text, findings) {
   $("edit").hidden = false;
 }
 
-function renderFindings(findings) {
+// One row per group (same rule, same value), with the Ignore actions.
+function renderFindings(findings, text = "") {
   const list = $("findings");
   list.replaceChildren();
-  $("count").textContent = findings.length ? `(${findings.length})` : "";
+  const groups = [];
   findings.forEach((f, i) => {
+    const g = groups[f.group] ?? (groups[f.group] = { first: f, indices: [] });
+    g.indices.push(i);
+  });
+  const shown = groups.filter(Boolean);
+  const n = findings.length;
+  $("count").textContent = n
+    ? `(${n}${shown.length < n ? ` in ${shown.length} group${shown.length === 1 ? "" : "s"}` : ""})`
+    : "";
+  for (const g of shown) {
+    const f = g.first;
     const li = document.createElement("li");
-    const cell = (cls, text, tag = "span") => {
+    li.classList.toggle("skipped", f.skipped);
+    const cell = (cls, content, tag = "span") => {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
-      el.textContent = text;
+      el.textContent = content;
       li.append(el);
+      return el;
     };
     cell(`sev ${f.severity}`, f.severity);
     cell("", f.category);
     cell("", f.rule_id, "code");
-    cell("", `${f.preview} → ${f.replacement ?? "kept (" + f.action + ")"}`, "code");
-    cell("muted", f.line ? `line ${f.line}` : "");
-    li.addEventListener("click", () => focusFinding(i));
+    const result = f.skipped
+      ? "ignored this time"
+      : f.replacement ?? `kept (${f.action})`;
+    cell("", `${f.preview} → ${result}`, "code");
+    cell("muted", g.indices.length > 1 ? `×${g.indices.length}` : f.line ? `line ${f.line}` : "");
+    const actions = cell("actions", "");
+    actions.addEventListener("click", (e) => e.stopPropagation());
+    const value = text.slice(f.start, f.end);
+    if (f.skipped) {
+      const undo = document.createElement("button");
+      undo.type = "button";
+      undo.textContent = "Undo";
+      undo.title = "Replace it again";
+      undo.addEventListener("click", () => {
+        skip = skip.filter((s) => !(s.rule_id === f.rule_id && s.value === value));
+        redact();
+      });
+      actions.append(undo);
+    } else {
+      actions.append(ignoreMenu(f, value, g.indices.length));
+    }
+    let next = 0;
+    li.addEventListener("click", () => {
+      focusFinding(g.indices[next % g.indices.length]);
+      next += 1;
+    });
     list.append(li);
+  }
+}
+
+function ignoreMenu(f, value, count) {
+  const sel = document.createElement("select");
+  sel.title = "Leave this value as it is";
+  const opt = (v, label) => {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = label;
+    sel.append(o);
+  };
+  opt("", count > 1 ? `Ignore all ${count}…` : "Ignore…");
+  if (f.replacement) opt("once", "This time only");
+  opt("always", "Always (this value)");
+  opt("rule", `Turn off ${f.rule_id} everywhere`);
+  sel.addEventListener("change", async () => {
+    const choice = sel.value;
+    sel.value = "";
+    try {
+      if (choice === "once") {
+        skip.push({ rule_id: f.rule_id, value });
+      } else if (choice === "always") {
+        const c = await invoke("set_safe", { values: [value], add: true });
+        if (c.changed > 0) addChange(`Always ignore a value found by ${f.rule_id} (${f.preview})`, () =>
+          invoke("set_safe", { values: [value], add: false }),
+        );
+      } else if (choice === "rule") {
+        const c = await invoke("set_rule_enabled", { id: f.rule_id, enabled: false, cwd: cwd() });
+        if (c.changed > 0) addChange(`Rule ${f.rule_id} turned off everywhere`, () =>
+          invoke("set_rule_enabled", { id: f.rule_id, enabled: true, cwd: cwd() }),
+        );
+      } else {
+        return;
+      }
+      await redact();
+    } catch (e) {
+      status(String(e), true);
+    }
   });
+  return sel;
+}
+
+// Changes saved to the nymize config, listed with Undo until the window
+// closes. Labels show rule ids and masked previews only.
+function addChange(label, undo) {
+  changes.push({ label, undo });
+  renderChanges();
+}
+
+function renderChanges() {
+  const ul = $("changes");
+  ul.replaceChildren();
+  ul.hidden = changes.length === 0;
+  changes.forEach((c, i) => {
+    const li = document.createElement("li");
+    const text = document.createElement("span");
+    text.textContent = `Saved to your nymize config: ${c.label}`;
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.textContent = "Undo";
+    undo.addEventListener("click", async () => {
+      try {
+        await c.undo();
+        changes.splice(i, 1);
+        renderChanges();
+        if (last) await redact();
+        else status("Undone.");
+      } catch (e) {
+        status(String(e), true);
+      }
+    });
+    li.append(text, undo);
+    ul.append(li);
+  });
+}
+
+// The text selected in the input (editor or highlighted view).
+function selectedText() {
+  if (!input.hidden) return input.value.slice(input.selectionStart, input.selectionEnd);
+  const sel = window.getSelection();
+  if (sel && !highlight.hidden && highlight.contains(sel.anchorNode)) return sel.toString();
+  return "";
+}
+
+async function addTerm() {
+  const value = selectedText().trim();
+  if (!value) return status("Select the text nymize missed first, then click “Always redact selection”.");
+  if (value.includes("\n")) return status("Select text on one line.", true);
+  if (value.length < 2 || value.length > 200) return status("Select 2 to 200 characters.", true);
+  try {
+    const c = await invoke("set_terms", { values: [value], add: true });
+    if (c.changed === 0) {
+      // Already a term (maybe added by hand): nothing to undo here.
+      status("That text is already always redacted (see [terms] in your nymize config).");
+      return;
+    }
+    const masked = value.length <= 4 ? "••••" : `${value.slice(0, 2)}…${value.slice(-2)}`;
+    addChange(`Always redact “${masked}” (${value.length} characters)`, () =>
+      invoke("set_terms", { values: [value], add: false }),
+    );
+    await redact();
+  } catch (e) {
+    status(String(e), true);
+  }
 }
 
 function focusFinding(i) {
@@ -114,15 +264,19 @@ async function redact() {
   busy(true);
   status("Redacting…");
   try {
-    const r = await invoke("redact_text", { text, cwd: cwd() });
+    const r = await invoke("redact_text", { text, cwd: cwd(), skip });
+    last = { text, findings: r.findings };
     setOutput(r.output);
-    renderFindings(r.findings);
+    renderFindings(r.findings, text);
     renderHighlight(text, r.findings);
-    const kept = r.findings.length - r.replaced;
+    const ignored = r.findings.filter((f) => f.skipped).length;
+    const kept = r.findings.filter((f) => !f.replacement).length;
     status(
       r.findings.length === 0
         ? "No secrets or personal data found."
-        : `${r.replaced} value(s) replaced${kept ? `, ${kept} kept as warnings` : ""}` +
+        : `${r.replaced} value(s) replaced` +
+          (ignored ? `, ${ignored} ignored this time` : "") +
+          (kept ? `, ${kept} kept as warnings` : "") +
           (r.vault ? ` · vault ${r.vault.slice(0, 12)}` : " · vault off"),
     );
   } catch (e) {
@@ -157,6 +311,8 @@ async function openPath(path) {
   try {
     const view = await invoke("open_file", { path });
     file = view;
+    skip = [];
+    last = null;
     $("file").textContent = view.path;
     setOutput("");
     renderFindings([]);
@@ -198,6 +354,11 @@ function wire() {
   $("redact").addEventListener("click", redact);
   $("restore").addEventListener("click", restore);
   $("edit").addEventListener("click", showEditor);
+  $("add-term").addEventListener("click", addTerm);
+  input.addEventListener("input", () => {
+    skip = [];
+    last = null;
+  });
   document.addEventListener("keydown", (e) => {
     if (e.metaKey && e.key === "Enter") {
       e.preventDefault();

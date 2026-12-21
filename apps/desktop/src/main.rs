@@ -27,7 +27,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::cli::{Cli, Opts, Redaction, Restoration};
+use crate::cli::{Cli, ListChange, Opts, Redaction, Restoration, Skip};
 use crate::clipboard::Clipboard;
 use crate::settings::{LEVELS, Settings};
 
@@ -114,7 +114,7 @@ fn run_clipboard_action(state: &AppState, action: ClipAction) -> Result<(String,
     let opts = state.opts(None);
     match action {
         ClipAction::Redact => {
-            let r = cli.redact(&text, &opts)?;
+            let r = cli.redact(&text, &opts, &[])?;
             if r.output != text {
                 state.clipboard.write(&r.output)?;
             }
@@ -241,9 +241,53 @@ async fn redact_text(
     state: State<'_, AppState>,
     text: String,
     cwd: Option<String>,
+    skip: Option<Vec<Skip>>,
 ) -> Result<Redaction, String> {
     let (cli, opts) = (state.cli()?, state.opts(cwd));
-    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts))
+    let skip = skip.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts, &skip))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// "Always ignore": adds (or with `add: false` removes) the SHA-256 hashes
+/// of `values` to the safe list in the user config.
+#[tauri::command]
+async fn set_safe(
+    state: State<'_, AppState>,
+    values: Vec<String>,
+    add: bool,
+) -> Result<ListChange, String> {
+    let (cli, opts) = (state.cli()?, state.opts(None));
+    tauri::async_runtime::spawn_blocking(move || cli.safe(&values, add, &opts))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// "Always redact": adds (or removes) `values` as terms in the user config.
+#[tauri::command]
+async fn set_terms(
+    state: State<'_, AppState>,
+    values: Vec<String>,
+    add: bool,
+) -> Result<ListChange, String> {
+    let (cli, opts) = (state.cli()?, state.opts(None));
+    tauri::async_runtime::spawn_blocking(move || cli.terms(&values, add, &opts))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Turns a rule off (or back on) in the user config.
+#[tauri::command]
+async fn set_rule_enabled(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+    cwd: Option<String>,
+) -> Result<ListChange, String> {
+    // The rule may come from the project's .nymize.toml: check the id there.
+    let (cli, opts) = (state.cli()?, state.opts(cwd));
+    tauri::async_runtime::spawn_blocking(move || cli.toggle_rule(&id, enabled, &opts))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -589,6 +633,9 @@ fn main() {
             set_level,
             choose_project,
             set_shortcuts_enabled,
+            set_safe,
+            set_terms,
+            set_rule_enabled,
         ])
         .setup(setup)
         .build(tauri::generate_context!())

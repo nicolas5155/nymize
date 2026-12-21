@@ -69,6 +69,8 @@ jobs:
       - run: cargo test --locked
       - name: The window's logo is the 128 px app icon
         run: cmp icons/128x128.png ui/logo.png
+      - name: The window's script parses
+        run: node --check ui/app.js
 
   compare-gitleaks:
     # Informational: scores a pinned gitleaks release on our corpus.

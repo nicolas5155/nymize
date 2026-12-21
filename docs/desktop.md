@@ -91,8 +91,27 @@ image, files), nothing changes.
   next to them instead.
 - **Redact** (⌘↩): the cleaned text appears under **Output**; each finding
   is listed with its rule, category, severity and a masked preview, and
-  highlighted in the input. Click a finding to jump to it; **Edit** returns
-  to editing.
+  highlighted in the input. The same value found several times by the
+  same rule is listed once (`×3`); click the row to jump through them;
+  **Edit** returns to editing.
+- **Ignore…** on a finding, for every occurrence of that value:
+  - **This time only**: left as it is in this output; nothing is saved.
+    **Undo** replaces it again.
+  - **Always (this value)**: never reported again, by the app, the command
+    line or the Claude Code plugin. Only the value's SHA-256 is saved, in
+    `[safe] hashes` of your nymize config.
+  - **Turn off *rule* everywhere**: adds the rule to `disable` in your
+    nymize config. For rules that are only noise for you.
+- **Always redact selection**: select text nymize missed, such as a
+  project or customer name, and click it. The text is saved in `[terms]`
+  of your nymize config and hidden from then on, everywhere. Unlike ignored
+  values, terms are saved as written, because nymize has to find them
+  literally; don't use this for passwords or keys: for a token format,
+  create a rule with `nymize rules add`.
+- Changes saved to your config are listed above the findings with
+  **Undo** while the window is open. Later, use `nymize safe remove`,
+  `nymize terms remove` or `nymize rules enable` (see
+  [config.md](config.md#changing-lists-from-the-command-line)).
 - **Restore**: put the original values back into the input text.
 - **Copy** / **Save…** the output.
 - **Level**: strict, balanced or relaxed for the app; "from config" uses
@@ -149,8 +168,15 @@ On a Mac, with the dmg from the release:
 3. Copy that line; press ⌃⌥⌘U; paste: the original line is back.
 4. Open nymize…: paste text with an email address, Redact; the finding is
    listed and highlighted; Copy, then Restore gives the original.
-5. Drop a file from a folder with a `.nymize.toml` that sets
+5. In the window, paste a few lines with the same email address twice
+   and another one once: two rows, one with `×2`. **Ignore… → This time
+   only** on the first: both stay in the output, **Undo** replaces them
+   again. **Always (this value)**: the row disappears and an Undo line
+   appears; Undo brings it back.
+6. Select a word in the input that was not found, **Always redact
+   selection**: it is replaced as `<TERM_1>`; Undo removes it.
+7. Drop a file from a folder with a `.nymize.toml` that sets
    `level = "strict"`: the project's rules apply.
-6. Install command line tool…; in a new terminal `nymize --version` prints
+8. Install command line tool…; in a new terminal `nymize --version` prints
    the app's version.
-7. Toggle Open at login; log out and in.
+9. Toggle Open at login; log out and in.
