@@ -24,6 +24,48 @@ the terminal.
 To check that the dmg was built by this repository's release workflow:
 `gh attestation verify nymize-macos-universal.dmg --repo nicolas5155/nymize`.
 
+## Build from source
+
+You can build the app yourself on a Mac (macOS 11 or newer).
+
+One-time setup:
+
+```sh
+xcode-select --install                                   # Apple's compilers
+curl --proto '=https' -sSf https://sh.rustup.rs | sh     # Rust
+cargo install tauri-cli --version 2.11.5 --locked        # Tauri's build tool
+```
+
+Then, in a checkout of this repository:
+
+```sh
+apps/desktop/build-mac.sh                # for this Mac's chip
+apps/desktop/build-mac.sh --universal    # Apple silicon and Intel in one app
+apps/desktop/build-mac.sh --dmg          # also make a .dmg (combines with --universal)
+```
+
+The script:
+
+1. Builds the `nymize` CLI from the same checkout and places it where the
+   app bundles it. Don't bundle an older released binary: the app needs
+   commands added with it, such as `nymize unredact --json`.
+2. Builds and ad-hoc signs `Nymize.app`.
+3. Runs the app's `--self-test`, which redacts and restores fake text
+   through the bundled CLI in a throwaway vault.
+
+It prints where the app is, for example
+`apps/desktop/target/release/bundle/macos/Nymize.app`, and the command to
+copy it to Applications. The first build takes several minutes; later
+ones are much faster.
+
+An app you build yourself isn't marked as downloaded, so macOS opens it
+without the **Open Anyway** step.
+
+To build by hand instead, copy `target/release/nymize` to
+`apps/desktop/binaries/nymize-<target>` (for example
+`nymize-aarch64-apple-darwin`; see `rustc -vV`), then run
+`cargo tauri build --bundles app` in `apps/desktop`.
+
 ## Menu bar
 
 The icon sits in the menu bar; the app has no Dock icon.
