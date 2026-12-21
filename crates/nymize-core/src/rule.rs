@@ -354,6 +354,12 @@ impl Rule {
             if secret.is_empty() {
                 continue;
             }
+            if self.category.is_numeric_id() && part_of_identifier(hay, &full) {
+                if let Some(r) = rejected.as_deref_mut() {
+                    r.push((secret, Reason::PartOfIdentifier));
+                }
+                continue;
+            }
             let value = &hay[secret.clone()];
             if let Some(min) = self.min_entropy {
                 let entropy = shannon_entropy(value);
@@ -655,8 +661,64 @@ fn default_label(id: &str) -> String {
     s
 }
 
+/// Whether the match at `span` is only one piece of a longer identifier:
+/// joined by `-`, `_` or `.` to a neighbouring token made only of hex
+/// digits. Catches the digit groups of UUIDs (`…-0000-000000000000`), hex
+/// request IDs and `name-0000000000000000.scope`, but not a card number
+/// after a word (`card-4111…`) or at the end of a sentence (`…1111.`).
+fn part_of_identifier(hay: &[u8], span: &Range<usize>) -> bool {
+    let joiner = |b: u8| matches!(b, b'-' | b'_' | b'.');
+    let hex_token = |token: &[u8]| !token.is_empty() && token.iter().all(u8::is_ascii_hexdigit);
+    if span.start >= 2 && joiner(hay[span.start - 1]) {
+        let end = span.start - 1;
+        let start = hay[..end]
+            .iter()
+            .rposition(|b| !b.is_ascii_alphanumeric())
+            .map_or(0, |i| i + 1);
+        if hex_token(&hay[start..end]) {
+            return true;
+        }
+    }
+    if span.end + 1 < hay.len() && joiner(hay[span.end]) {
+        let start = span.end + 1;
+        let end = hay[start..]
+            .iter()
+            .position(|b| !b.is_ascii_alphanumeric())
+            .map_or(hay.len(), |i| start + i);
+        if hex_token(&hay[start..end]) {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn part_of_identifier_cases() {
+        let at = |hay: &str, needle: &str| {
+            let start = hay.find(needle).unwrap();
+            super::part_of_identifier(hay.as_bytes(), &(start..start + needle.len()))
+        };
+        assert!(at(
+            "app.01000000-0500-0000-0000-000000000000 x",
+            "0000-000000000000"
+        ));
+        assert!(at(
+            "session-4711-0000000000000000.scope",
+            "0000000000000000"
+        ));
+        assert!(at(
+            "id 7a6b5c4d-0000-0000-0000-001234567890",
+            "0000-0000-0000"
+        ));
+        assert!(at("1111-2222-3333-4444-5555", "1111-2222-3333-4444"));
+        assert!(!at("card 4111111111111111.", "4111111111111111"));
+        assert!(!at("card-4111111111111111 ok", "4111111111111111"));
+        assert!(!at("pay with 4111111111111111.scope", "4111111111111111"));
+        assert!(!at("4111111111111111", "4111111111111111"));
+    }
+
     use super::*;
 
     fn file(origin: Origin, src: &str) -> ParsedFile {

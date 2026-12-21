@@ -24,6 +24,7 @@ fn reason(r: &Reason) -> String {
             format!("entropy {entropy:.2} is below the rule's minimum {min}")
         }
         Reason::ValidatorFailed(v) => format!("failed the {v:?} check").to_lowercase(),
+        Reason::PartOfIdentifier => "part of a longer ID (UUID, hex or dotted name)".into(),
         Reason::PathExcluded => "the rule's paths exclude this file".into(),
         Reason::Superseded { by } => format!("superseded by {by}"),
         Reason::MergedInto { rule } => format!("overlaps a stronger finding ({rule})"),

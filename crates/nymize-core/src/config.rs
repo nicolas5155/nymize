@@ -99,6 +99,9 @@ pub enum Validator {
     #[default]
     None,
     Luhn,
+    /// Payment card number: Luhn, plus the shape of a real card (first digit
+    /// 2–6, 13–19 digits, not one repeated digit, separators in card groups).
+    Card,
     Iban,
     Jwt,
     /// US Social Security Number: area not 000/666/9xx, group not 00, serial not 0000.

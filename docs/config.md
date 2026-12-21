@@ -141,7 +141,7 @@ A new rule needs `id`, `category`, `severity` and `pattern`.
 | `secret_group` | Capture group that holds the secret (default 0: the whole match). Only that part is replaced. |
 | `keywords` | Case-insensitive strings; the regex only runs on input that contains one. Strongly recommended for speed. |
 | `min_entropy` | Minimum Shannon entropy (bits per byte) of the secret. |
-| `validator` | `luhn`, `iban`, `jwt`, `ssn`, `itin`, `de-tax-id`, `de-id-card` or `none`. A failing value is dropped. |
+| `validator` | `luhn`, `card` (Luhn plus card shape), `iban`, `jwt`, `ssn`, `itin`, `de-tax-id`, `de-id-card` or `none`. A failing value is dropped. |
 | `placeholder` | Label: `OPENAI_KEY` → `<OPENAI_KEY_1>`. `[A-Z][A-Z0-9_]*`, at most 32 characters. |
 | `formatter` | `plain` (default), `email`, `ipv4`, `ipv6`, `url-cred`: keep part of the shape (`<EMAIL_1>@gmail.com`, `10.0.1.<IP_1>`). |
 | `paths` | Globs where the rule applies; `!glob` excludes. |
@@ -165,7 +165,10 @@ Values listed here are never reported:
 
 Documentation values (AWS `…EXAMPLE` keys, RFC 5737 IP ranges, RFC 2606
 domains, 555-01xx phone numbers, published test card numbers) are
-already treated as examples.
+already treated as examples. Card, phone, national ID and IBAN matches
+that are only one piece of a longer identifier are skipped too: the digit
+groups of a UUID, a hex ID, or a name such as `session-0000000000000000.scope`
+in a log line (`nymize explain` lists them as "part of a longer ID").
 
 ## Project files and trust
 

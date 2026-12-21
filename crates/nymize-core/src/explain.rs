@@ -27,6 +27,9 @@ pub enum Reason {
     LowEntropy { entropy: f64, min: f64 },
     /// The rule's validator (Luhn, IBAN, JWT) rejected it.
     ValidatorFailed(Validator),
+    /// A number-like value (card, phone, national ID, IBAN) that is part of
+    /// a longer identifier: a UUID, a hex ID or a dotted or dashed name.
+    PartOfIdentifier,
     /// The rule's `paths` filter excludes this input's path.
     PathExcluded,
     /// A more specific rule that supersedes this one matched here.

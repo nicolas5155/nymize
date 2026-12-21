@@ -17,16 +17,16 @@ no_match = ["user@localhost", "@mention", "a@b.c"]
 
 [[rules]]
 id = "pii.credit-card"
-description = "Payment card number (Luhn-validated)"
+description = "Payment card number (Luhn and card shape)"
 category = "credit_card"
 severity = "high"
 confidence = "medium"
 pattern = '''\b(?:\d[ \-]?){11,18}\d\b'''
-validator = "luhn"
+validator = "card"
 placeholder = "CARD"
 [rules.tests]
 match = ["card {{gen:luhn16}} exp 12/29"]
-no_match = ["order 1234567890123456", "1234 5678"]
+no_match = ["order 1234567890123456", "1234 5678", "blocks 0000 0000 0000 0000", "uuid 01000000-0500-0000-0000-000000000000"]
 
 [[rules]]
 id = "pii.iban"

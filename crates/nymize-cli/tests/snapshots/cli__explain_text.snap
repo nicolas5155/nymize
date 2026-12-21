@@ -39,7 +39,7 @@ level: balanced (default)
    category:   credit_card
    layer:      known-format
    entropy:    2.78 bits/byte
-   validator:  luhn passed
+   validator:  card passed
    decision:   severity high × confidence high at level balanced → redact
 
 not reported:

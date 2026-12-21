@@ -417,6 +417,11 @@
           "type": "string"
         },
         {
+          "const": "card",
+          "description": "Payment card number: Luhn, plus the shape of a real card (first digit\n2–6, 13–19 digits, not one repeated digit, separators in card groups).",
+          "type": "string"
+        },
+        {
           "const": "ssn",
           "description": "US Social Security Number: area not 000/666/9xx, group not 00, serial not 0000.",
           "type": "string"

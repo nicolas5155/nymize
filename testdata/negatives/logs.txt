@@ -1,0 +1,13 @@
+2026-12-20 22:31:52.259176 (user/501/com.apple.mdworker.application.01000000-0500-0000-0000-000000000000 [3903]) <Notice>: xpcproxy spawned with pid 3903.
+2026-12-20 22:31:52.260011-0800 0x1a2b3c   Default     0x0                  3903   0    mdworker_shared: (CoreServices) [com.apple.mdworker:general] Starting with UUID 4D7F1E2A-0000-4C3B-9A1D-000012345678
+2026-12-20 22:31:53.004512-0800 0x1a2b40   Info        0x7f00000000001234   412    0    launchd: [system/com.apple.xpc.launchd.domain.pid.mdworker_shared.3903] exited with code 0, 0000-000000000000 bytes
+Dec 20 22:31:54 host kernel: [1234567.890123] usb 1-1.4: new high-speed USB device number 7 using xhci_hcd
+Dec 20 22:31:55 host systemd[1]: Started session-4711-0000000000000000.scope - Session 4711 of User build.
+Dec 20 22:31:56 host containerd[812]: time="2026-12-20T22:31:56.123456789Z" level=info msg="shim disconnected" id=4f3c2b1a0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b
+k8s pod web-6d4cf56db6-x7k2p restarted; container 0123456789-0000-0000-0000-000000000000 OOMKilled after 1029384756 ms
+[2026-12-20T22:31:57.000+0000] trace_id=00000000000000001111222233334444 span_id=0000000000004111 sampled=1
+java.lang.IllegalStateException: request 7a6b5c4d-0000-0000-0000-001234567890 failed at offset 0000000000000000001
+	at com.example.billing.Invoice.render(Invoice.java:4111)
+crash report: Thread 0 Crashed:: Dispatch queue: com.apple.main-thread 0x0000000104111111 0x0000000100000000 + 4268032
+build 2026.12.20-0000000000000000 artifact sha 1111-2222-3333-4444-5555
+inode 00001111222233334444 device 0x1000004 blocks 0000 0000 0000 0000

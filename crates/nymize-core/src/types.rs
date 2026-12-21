@@ -122,6 +122,18 @@ string_enum! {
     }
 }
 
+impl Category {
+    /// Categories whose values are runs of digits (cards, phones, national
+    /// IDs, IBANs). These are dropped when they are only part of a longer
+    /// identifier, such as a UUID or hex ID in a log line.
+    pub const fn is_numeric_id(self) -> bool {
+        matches!(
+            self,
+            Category::CreditCard | Category::Phone | Category::NationalId | Category::Iban
+        )
+    }
+}
+
 string_enum! {
     /// Structured input formats understood by the format-aware layer.
     Format, "format" {

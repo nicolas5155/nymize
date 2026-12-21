@@ -11,6 +11,7 @@ pub fn validate(v: Validator, value: &[u8]) -> bool {
     match v {
         Validator::None => true,
         Validator::Luhn => luhn(value),
+        Validator::Card => card(value),
         Validator::Iban => iban(value),
         Validator::Jwt => jwt(value),
         Validator::Ssn => ssn(value),
@@ -49,6 +50,43 @@ pub fn luhn(value: &[u8]) -> bool {
         })
         .sum();
     sum.is_multiple_of(10)
+}
+
+/// Payment card number. On top of [`luhn`], the number must look like a
+/// card, so IDs, counters and zero runs that happen to pass the checksum are
+/// not reported:
+/// - 13–19 digits, first digit 2–6 (Mastercard 2/5, Amex/Diners/JCB 3,
+///   Visa 4, Discover/UnionPay 6);
+/// - not a single repeated digit;
+/// - no separators, or one kind (space or dash) in card groups:
+///   4-4-4-4, 4-4-4-4-3, 4-4-4-1 (13), 4-6-5 (Amex), 4-6-4 (Diners).
+pub fn card(value: &[u8]) -> bool {
+    if !luhn(value) {
+        return false;
+    }
+    let digits: Vec<u8> = value.iter().copied().filter(u8::is_ascii_digit).collect();
+    if !(13..=19).contains(&digits.len()) || !(b'2'..=b'6').contains(&digits[0]) {
+        return false;
+    }
+    if digits.iter().all(|&d| d == digits[0]) {
+        return false;
+    }
+    let seps: Vec<u8> = value
+        .iter()
+        .copied()
+        .filter(|b| !b.is_ascii_digit())
+        .collect();
+    if seps.is_empty() {
+        return true;
+    }
+    if seps.iter().any(|&b| b != seps[0]) {
+        return false;
+    }
+    let groups: Vec<usize> = value.split(|&b| b == seps[0]).map(<[u8]>::len).collect();
+    matches!(
+        groups.as_slice(),
+        [4, 4, 4, 4] | [4, 4, 4, 4, 3] | [4, 4, 4, 1] | [4, 6, 5] | [4, 6, 4]
+    )
 }
 
 /// IBAN check: 2 letters, 2 digits, 11–30 alphanumerics, mod 97 == 1.
@@ -267,6 +305,21 @@ mod tests {
         assert!(!luhn(b"4111111111111112"));
         assert!(!luhn(b"12345")); // too short
         assert!(!luhn(b"4111a11111111111"));
+    }
+
+    #[test]
+    fn card_cases() {
+        assert!(card(b"4111111111111111"));
+        assert!(card(b"4111 1111 1111 1111"));
+        assert!(card(b"5500-0000-0000-0004"));
+        assert!(card(b"3782 822463 10005")); // Amex test number, 4-6-5
+        // Luhn-valid, but not card-shaped:
+        assert!(!card(b"0000000000000000")); // zeros (and first digit 0)
+        assert!(!card(b"0000-000000000000")); // the tail of a UUID
+        assert!(!card(b"1000000000000009")); // first digit 1
+        assert!(!card(b"4111-1111 1111-1111")); // mixed separators
+        assert!(!card(b"41111-11111-111111")); // not card groups
+        assert!(!card(b"4111111111111112")); // Luhn fails
     }
 
     #[test]
