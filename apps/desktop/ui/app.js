@@ -29,7 +29,7 @@ function status(msg, isError = false) {
 }
 
 function busy(on) {
-  for (const id of ["redact", "restore", "open-file", "save-copy"]) $(id).disabled = on;
+  for (const id of ["redact", "restore", "open-file", "save-copy", "clear"]) $(id).disabled = on;
 }
 
 function setOutput(text) {
@@ -330,6 +330,23 @@ async function openPath(path) {
   }
 }
 
+// Start over with an empty input. Changes saved to the config stay listed,
+// with their Undo; level and project folder stay as set.
+function clearAll() {
+  file = null;
+  skip = [];
+  last = null;
+  input.value = "";
+  $("file").textContent = "";
+  $("big-file").hidden = true;
+  highlight.replaceChildren();
+  setOutput("");
+  renderFindings([]);
+  showEditor();
+  input.focus();
+  status("Cleared. Paste new text.");
+}
+
 async function loadSettings() {
   const s = await invoke("get_settings");
   $("version").textContent = s.version;
@@ -355,6 +372,7 @@ function wire() {
   $("restore").addEventListener("click", restore);
   $("edit").addEventListener("click", showEditor);
   $("add-term").addEventListener("click", addTerm);
+  $("clear").addEventListener("click", clearAll);
   input.addEventListener("input", () => {
     skip = [];
     last = null;

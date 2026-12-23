@@ -112,6 +112,9 @@ image, files), nothing changes.
   **Undo** while the window is open. Later, use `nymize safe remove`,
   `nymize terms remove` or `nymize rules enable` (see
   [config.md](config.md#changing-lists-from-the-command-line)).
+- **Clear**: empties the input, output and findings and closes the opened
+  file, ready for new text. Your settings, the vault and changes saved to
+  your config are kept.
 - **Restore**: put the original values back into the input text.
 - **Copy** / **Save…** the output.
 - **Level**: strict, balanced or relaxed for the app; "from config" uses
@@ -175,8 +178,10 @@ On a Mac, with the dmg from the release:
    appears; Undo brings it back.
 6. Select a word in the input that was not found, **Always redact
    selection**: it is replaced as `<TERM_1>`; Undo removes it.
-7. Drop a file from a folder with a `.nymize.toml` that sets
+7. **Clear**: input, output and findings are empty and the cursor is in the
+   input; paste new text and Redact works.
+8. Drop a file from a folder with a `.nymize.toml` that sets
    `level = "strict"`: the project's rules apply.
-8. Install command line tool…; in a new terminal `nymize --version` prints
+9. Install command line tool…; in a new terminal `nymize --version` prints
    the app's version.
-9. Toggle Open at login; log out and in.
+10. Toggle Open at login; log out and in.
