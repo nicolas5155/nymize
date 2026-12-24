@@ -166,6 +166,8 @@ pub enum Command {
     Unredact(UnredactArgs),
     /// Show why each value was (or was not) reported.
     Explain(ExplainArgs),
+    /// Find sensitive values for another program: JSON lines on stdin and stdout.
+    Serve(ServeArgs),
     /// List, test and add detection rules.
     #[command(subcommand)]
     Rules(RulesCommand),
@@ -362,6 +364,14 @@ pub struct SetupClaudeArgs {
     /// Only print the settings that would be written.
     #[arg(long, conflicts_with = "yes")]
     pub dry_run: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ServeArgs {
+    /// Read requests from stdin and write replies to stdout, one JSON
+    /// object per line, until stdin closes.
+    #[arg(long, required = true)]
+    pub stdio: bool,
 }
 
 #[derive(Debug, Args)]

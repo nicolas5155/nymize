@@ -99,6 +99,7 @@ nymize scan *.log                    # findings only; exit 1 if any would be rep
 nymize --clipboard                   # clean the clipboard in place
 nymize unredact reply.txt            # put the original values back
 nymize explain --file app.log        # why each value was (or was not) reported
+nymize serve --stdio                 # detector for other programs (JSON lines)
 ```
 
 `nymize` never prints a raw value it found: summaries, `--diff`,
@@ -166,6 +167,7 @@ without printing it; images and PDFs are not scanned.
 - [docs/threat-model.md](docs/threat-model.md): what is and is not covered
 - [docs/claude-code.md](docs/claude-code.md): the Claude Code plugin
 - [docs/desktop.md](docs/desktop.md): the macOS menu bar app
+- [docs/serve.md](docs/serve.md): `nymize serve`, for other programs
 - [docs/performance.md](docs/performance.md): measured speed and memory
 - [docs/release.md](docs/release.md): release checklist
 

@@ -56,3 +56,18 @@ Measured from process start to exit, 30 runs each, release build, no OS keychain
 | PostToolUse, Bash output with findings (vault write) | 53 / 62 ms | 35 / 40 ms | 60 ms |
 
 `nymize --version` takes 4 ms. Hooks scan small inputs in one piece and use one thread.
+
+## `nymize serve`
+
+Time from sending a request with 1 MB of text to `nymize serve --stdio` until the reply is read and parsed, on a 6-vCPU development VM (release build, 2026-12-24, one thread). Each run is the median of 20 requests to one process, after a first one; the range is over three runs.
+
+| 1 MB of text | Median | Slowest | Findings |
+|---|---|---|---|
+| Plain log, one text | 21–30 ms | 83 ms | 0 |
+| Log, a password and an email in 1 line of 200 | 25–29 ms | 59 ms | 61 |
+| The same, as 1,000 texts of 1 KB | 28–43 ms | 100 ms | 59 |
+| Log, a password and an email in 1 line of 3 | 73–101 ms | 167 ms | 3,372 |
+
+- Start-up until the first reply took 16–77 ms. Built-in patterns are compiled when first needed, so the first 1 MB request took 24–141 ms.
+- A one-line text takes about 0.2–0.4 ms after the first request.
+- Peak memory was 11–15 MiB.

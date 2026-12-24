@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use nymize_core::{Client, Engine, ScanContext};
-use nymize_platform::keys::random_bytes;
+use nymize_platform::keys::{KeyError, random_bytes};
 use nymize_platform::{
     Dirs, GLOBAL, KeySource, Keychain, LoadOptions, Loaded, MacKeychain, NoKeychain, SecretTool,
     hash_key, load, vault_key,
@@ -113,7 +113,7 @@ impl Base {
     }
 
     /// Loads (or creates) the vault key, noting a key-file fallback with -v.
-    pub fn vault_key(&self) -> Result<(Key, KeySource), nymize_platform::keys::KeyError> {
+    pub fn vault_key(&self) -> Result<(Key, KeySource), KeyError> {
         let r = vault_key(&self.dirs, keychain(&self.global).as_ref());
         if self.global.verbose
             && let Ok((_, KeySource::File(p))) = &r
@@ -148,11 +148,15 @@ impl Session {
         Session::with_key(base, key)
     }
 
+    /// A session that only detects: it neither reads nor creates the vault
+    /// or its key.
+    pub fn without_vault(mut base: Base) -> Result<Session> {
+        base.global.no_vault = true;
+        Session::with_key(base, Err(KeyError::Keychain("not used".into())))
+    }
+
     /// [`Session::from_base`] with the vault key already looked up.
-    pub fn with_key(
-        base: Base,
-        key: Result<(Key, KeySource), nymize_platform::keys::KeyError>,
-    ) -> Result<Session> {
+    pub fn with_key(base: Base, key: Result<(Key, KeySource), KeyError>) -> Result<Session> {
         let (enabled, ttl) = base.loaded.vault_settings();
         let use_vault = enabled && !base.global.no_vault;
         let key = match key {

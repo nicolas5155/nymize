@@ -20,6 +20,7 @@ mod cmd_lists;
 mod cmd_redact;
 mod cmd_rules;
 mod cmd_scan;
+mod cmd_serve;
 mod cmd_setup;
 mod cmd_trust;
 mod cmd_unredact;
@@ -60,6 +61,8 @@ fn main() -> ExitCode {
         Some(Command::Config(c)) => cmd_config::run(&b, c),
         Some(Command::Vault(c)) => cmd_vault::run(&b, c),
         Some(Command::Setup(c)) => cmd_setup::run(&b, c),
+        // Detection only: no vault, and no key for one.
+        Some(Command::Serve(_)) => Session::without_vault(b).and_then(|s| cmd_serve::run(&s)),
         // Commands that scan text.
         cmd => Session::from_base(b).and_then(|s| match cmd {
             None => cmd_redact::run(&s, &cli.redact),
