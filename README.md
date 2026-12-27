@@ -62,6 +62,10 @@ verifies the build attestation (proof that GitHub Actions built it from this
 repository). To check by hand: `gh attestation verify nymize-<target>.tar.gz
 --repo nicolas5155/nymize`. You can read the script before running it.
 
+From v0.4.0 the macOS files are built on the maintainer's Mac, not by GitHub
+Actions, so they have no attestation: the script checks only their checksum.
+If you need more, build from source.
+
 **From source** (Rust 1.88 or newer, `rustup` from <https://rustup.rs>):
 
 ```sh

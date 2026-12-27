@@ -2,8 +2,9 @@
 
 A release is a signed git tag. Pushing it runs the Release workflow
 (`.github/workflows/release.yml`), which tests and builds nymize for Linux
-x86_64, Linux aarch64, macOS arm64 and macOS x86_64, attests the archives and uploads them
-with `SHA256SUMS` to a **draft** GitHub release. Users install with
+x86_64 and aarch64, attests the archives and uploads them with `SHA256SUMS`
+to a **draft** GitHub release. The macOS files are built on a Mac and added
+to the draft (step 10). Users install with
 `install.sh` (prebuilt) or `cargo install --git … --tag vX.Y.Z nymize-cli`,
 and the plugin from the repository's marketplace. v0.1.0 had no prebuilt
 binaries.
@@ -65,27 +66,41 @@ binaries.
 7. **Changelog** in the GitHub release notes: detection changes (new or
    changed rules, eval numbers), behavior changes, known gaps.
 8. **Dry run** (optional): Actions → Release → Run workflow on `main`
-   builds and tests every platform without releasing; the archives are
+   builds and tests the Linux archives without releasing; the archives are
    kept as workflow artifacts.
 9. **Tag and push:** `git tag -s vX.Y.Z -m "nymize X.Y.Z"`, then
    `git push origin vX.Y.Z`. The Release workflow fails if the tag and
    `nymize --version` disagree.
-10. **Publish the draft** once the workflow is green: paste the changelog
+10. **macOS files**, on a Mac, once the workflow has made the draft:
+    ```sh
+    git fetch --tags --force && git checkout vX.Y.Z
+    apps/desktop/build-mac.sh --release
+    ```
+    It runs the test suite and the app's self-test and makes
+    `nymize-macos-universal.dmg` and the two `nymize-*-apple-darwin.tar.gz`.
+    Do the manual check in
+    [desktop.md](desktop.md#manual-check-release-checklist), then run
+    `apps/desktop/upload-mac.sh` (needs `gh`, logged in). It adds the files
+    to the draft and to `SHA256SUMS`. If the Release workflow runs again
+    after that, run it again too: the workflow rewrites `SHA256SUMS`.
+11. **Publish the draft** when it has all 6 files: paste the changelog
     into the draft release and publish it. `install.sh` installs the latest
     *published* release.
-11. **Install check from the release** on a clean machine or container:
+12. **Install check from the release** on a clean machine or container:
     `curl -fsSL https://raw.githubusercontent.com/nicolas5155/nymize/main/install.sh | sh`
-    (with `gh` 2.49+ logged in, so the attestation is checked) and
+    (on Linux with `gh` 2.49+ logged in, so the attestation is checked) and
     `cargo install --git https://github.com/nicolas5155/nymize --tag vX.Y.Z nymize-cli`,
     then `/plugin marketplace add nicolas5155/nymize`,
     `/plugin install nymize@nymize`, one blocked prompt.
 
 ## Prebuilt binaries
 
-- Built natively on GitHub's runners: `ubuntu-22.04`, `ubuntu-22.04-arm`,
-  `macos-latest` (Apple silicon) and `macos-15-intel` (Intel). macOS
-  binaries target macOS 11 or newer. Each job runs the whole test suite
-  first.
+- Linux: built natively on GitHub's runners `ubuntu-22.04` and
+  `ubuntu-22.04-arm`. Each job runs the whole test suite first.
+- macOS (macOS 11 or newer): built on the maintainer's Mac from v0.4.0 on,
+  because GitHub's Apple silicon runners were short of capacity for days.
+  The tests run for that Mac's own chip; the binary for the other chip is
+  cross-compiled and not run. No CI job runs on macOS any more.
 - Linux binaries link glibc statically (`-C target-feature=+crt-static`),
   so they need no particular glibc and run on musl distributions too; the
   workflow checks each one is static and redacts correctly in an Alpine
@@ -95,14 +110,11 @@ binaries.
 - Archives: `nymize-<target>.tar.gz` with the binary, `LICENSE`,
   `README.md` and `THIRD_PARTY.md`. Names carry no version, so
   `releases/latest/download/…` always points at the newest release.
-- Provenance: GitHub artifact attestations (Sigstore), checked by
+- Provenance of the Linux archives: GitHub artifact attestations (Sigstore), checked by
   `install.sh` when `gh` 2.49 or later is logged in, or by hand with
-  `gh attestation verify <archive> --repo nicolas5155/nymize`.
-- macOS arm64 runners are sometimes short of capacity: the job is
-  cancelled with "not acquired by Runner … after multiple attempts" and
-  the draft is not created, since the release job waits for all builds.
-  Re-run the failed job (`gh run rerun <run-id> --failed`) until it runs;
-  for v0.2.0 that took about 12 hours. Nothing is published meanwhile.
+  `gh attestation verify <archive> --repo nicolas5155/nymize`. The macOS
+  files have none from v0.4.0 on; `install.sh` says so and checks only their
+  checksum.
 - Why not musl: its `memcmp` is a byte loop, 7–25× slower than glibc's,
   and Rust uses it for every byte-slice comparison. Measured on the dev VM
   (64 MiB, typical logs, 1 / 4 threads): musl 24 / 14 MiB/s, musl with
@@ -112,14 +124,10 @@ binaries.
   unsafe code.
 - `install.sh` on an Intel shell on Apple silicon (Rosetta) installs the
   Apple-silicon build.
-- macOS app (`macos-app` job, after the builds): joins the two tested
-  macOS `nymize` binaries with `lipo`, bundles them into a universal
-  Nymize.app with `cargo tauri build`, checks both architectures, the
-  version, `--self-test` (redact and restore through the bundled CLI in a
-  throwaway vault) and that the menu bar app keeps running, then attests
-  `nymize-macos-universal.dmg`. Ad-hoc signed only: Developer ID signing
-  and notarization need an Apple Developer account and secrets.
-- Before publishing a release with app changes, run the manual check in
-  [desktop.md](desktop.md#manual-check-release-checklist) on a Mac.
+- macOS app: `build-mac.sh --release` joins the two macOS `nymize` binaries
+  with `lipo`, bundles them into a universal Nymize.app, checks the version
+  and runs `--self-test` (redact and restore through the bundled CLI in a
+  throwaway vault). Ad-hoc signed only: Developer ID signing and
+  notarization need an Apple Developer account.
 - Not yet: Developer ID signing and notarization, a Homebrew cask, Windows,
   and package managers.

@@ -9,7 +9,9 @@
 #
 # The archive is checked against the release's SHA256SUMS. If the GitHub CLI
 # (gh) is installed and logged in, its build provenance attestation is verified as well,
-# which proves it was built by this repository's release workflow.
+# which proves it was built by this repository's release workflow. The macOS
+# files are built on the maintainer's Mac from 0.4.0 on and have no attestation:
+# for them, only the checksum is checked.
 
 set -eu
 
@@ -38,6 +40,12 @@ version=${NYMIZE_VERSION:-latest}
 case $version in
     latest) base=https://github.com/$repo/releases/latest/download ;;
     *) base=https://github.com/$repo/releases/download/v${version#v} ;;
+esac
+# The macOS files of 0.2 and 0.3 were built, and attested, by GitHub.
+case $target-${version#v} in
+    *-apple-darwin-0.[23].*) attested=yes ;;
+    *-apple-darwin-*) attested=no ;;
+    *) attested=yes ;;
 esac
 dir=${NYMIZE_INSTALL_DIR:-$HOME/.local/bin}
 archive=nymize-$target.tar.gz
@@ -79,6 +87,8 @@ if command -v gh >/dev/null 2>&1 && gh attestation --help >/dev/null 2>&1 &&
     gh auth status >/dev/null 2>&1; then
     if gh attestation verify "$tmp/$archive" --repo "$repo" >/dev/null 2>&1; then
         echo "Attestation OK (built by $repo's release workflow)"
+    elif [ "$attested" = no ]; then
+        echo "No attestation: macOS files are built on the maintainer's Mac, not by GitHub"
     else
         echo "nymize: attestation check failed, nothing installed" >&2
         echo "(run: gh attestation verify $archive --repo $repo)" >&2

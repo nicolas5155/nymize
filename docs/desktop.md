@@ -21,8 +21,10 @@ the terminal.
 
    Or, in a terminal: `xattr -d com.apple.quarantine /Applications/Nymize.app`.
 
-To check that the dmg was built by this repository's release workflow:
-`gh attestation verify nymize-macos-universal.dmg --repo nicolas5155/nymize`.
+The dmg is built on the maintainer's Mac, not by GitHub Actions, so it has
+no build attestation. Its checksum is in the release's `SHA256SUMS`: compare
+it with `shasum -a 256 nymize-macos-universal.dmg`. If you need more, build
+the app yourself (below).
 
 ## Build from source
 
@@ -42,6 +44,7 @@ Then, in a checkout of this repository:
 apps/desktop/build-mac.sh                # for this Mac's chip
 apps/desktop/build-mac.sh --universal    # Apple silicon and Intel in one app
 apps/desktop/build-mac.sh --dmg          # also make a .dmg (combines with --universal)
+apps/desktop/build-mac.sh --release      # maintainer: test, then make the release files
 ```
 
 The script:
