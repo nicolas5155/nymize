@@ -104,7 +104,8 @@ image, files), nothing changes.
     line or the Claude Code plugin. Only the value's SHA-256 is saved, in
     `[safe] hashes` of your nymize config.
   - **Turn off *rule* everywhere**: adds the rule to `disable` in your
-    nymize config. For rules that are only noise for you.
+    nymize config. For rules that are only noise for you. Not offered for
+    your own terms: remove the term instead.
 - **Redact selection…** (from v0.5.0): select text nymize missed, such as a
   project or customer name, then choose:
   - **This time only**: every place it occurs is replaced in this output.

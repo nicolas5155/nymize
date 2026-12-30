@@ -643,3 +643,34 @@ fn extra_terms_apply_to_one_run() {
     assert_eq!(run(&[f.to_str().unwrap()], "[]\n").code, 2);
     assert_eq!(run(&["--stream", "always"], "[]\n").code, 2);
 }
+
+/// Detectors that are not regex rules can be turned off by the id that
+/// findings show.
+#[test]
+fn detectors_can_be_disabled() {
+    let e = Env::new();
+    let text = format!(
+        "password={}\nCookie: session={}\n",
+        fake("{{gen:alnum24}}", 4),
+        fake("{{gen:alnum24}}", 5)
+    );
+    let ids = || -> Vec<String> {
+        let o = e.run(&["--json", "--no-vault"], Some(&text));
+        let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+        let f = v["findings"].as_array().unwrap();
+        f.iter()
+            .map(|f| f["rule_id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    for id in ["kv.secret-assignment", "kv.cookie"] {
+        assert!(ids().iter().any(|i| i == id), "{id}: {:?}", ids());
+        let o = e.run(&["rules", "disable", "--user", "--", id], None);
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        assert!(!ids().iter().any(|i| i == id), "{id}");
+        assert_eq!(e.run(&["rules", "enable", id], None).code, 0);
+        assert!(ids().iter().any(|i| i == id), "{id}");
+    }
+    for d in nymize_core::detect::DETECTORS {
+        assert_eq!(e.run(&["rules", "disable", d.id], None).code, 0, "{}", d.id);
+    }
+}

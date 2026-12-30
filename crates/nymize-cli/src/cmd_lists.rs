@@ -9,6 +9,7 @@
 use std::io::{IsTerminal as _, Read as _};
 use std::process::ExitCode;
 
+use nymize_core::detect::DETECTORS;
 use nymize_core::{compile_rules, safe_hash};
 use serde::Serialize;
 use zeroize::Zeroizing;
@@ -134,7 +135,10 @@ pub fn terms(base: &Base, cmd: &TermsCommand) -> Result<ExitCode> {
 pub fn rules_toggle(base: &Base, a: &RulesToggleArgs, enable: bool) -> Result<ExitCode> {
     let rules = compile_rules(&base.loaded.files)?;
     for id in &a.ids {
-        if !rules.iter().any(|r| r.id.as_str() == id) {
+        // Detectors (key=value, private keys, …) are not regex rules.
+        let known =
+            rules.iter().any(|r| r.id.as_str() == id) || DETECTORS.iter().any(|d| d.id == id);
+        if !known {
             return Err(CliError::usage(format!(
                 "no rule {id:?} (`nymize rules list` shows the ids)"
             )));

@@ -164,7 +164,8 @@ function ignoreMenu(f, value, count) {
   opt("", count > 1 ? `Ignore all ${count}…` : "Ignore…");
   if (f.replacement) opt("once", "This time only");
   opt("always", "Always (this value)");
-  opt("rule", `Turn off ${f.rule_id} everywhere`);
+  // "term" is every text the user chose to hide: not one rule to turn off.
+  if (f.rule_id !== "term") opt("rule", `Turn off ${f.rule_id} everywhere`);
   sel.addEventListener("change", async () => {
     const choice = sel.value;
     sel.value = "";
