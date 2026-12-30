@@ -114,7 +114,7 @@ fn run_clipboard_action(state: &AppState, action: ClipAction) -> Result<(String,
     let opts = state.opts(None);
     match action {
         ClipAction::Redact => {
-            let r = cli.redact(&text, &opts, &[])?;
+            let r = cli.redact(&text, &opts, &[], &[])?;
             if r.output != text {
                 state.clipboard.write(&r.output)?;
             }
