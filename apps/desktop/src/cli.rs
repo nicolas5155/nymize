@@ -58,11 +58,13 @@ pub struct Skip {
 }
 
 /// Text to hide that no rule found, with an optional name for its
-/// placeholder as the user typed it.
+/// placeholder as the user typed it, or a `text` to use exactly as typed.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Term {
     pub value: String,
     pub name: Option<String>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 impl Term {
@@ -191,6 +193,9 @@ struct RedactFinding {
     action: String,
     preview: String,
     replacement: Option<String>,
+    /// The text of a saved term.
+    #[serde(default)]
+    fixed_text: bool,
     line: Option<u64>,
     start: usize,
     end: usize,
@@ -330,7 +335,7 @@ impl Cli {
                 end: o[1],
                 group,
                 skipped,
-                custom: own.is_some(),
+                custom: own.is_some() || f.fixed_text,
             })
             .collect();
         let replaced = findings
@@ -356,6 +361,10 @@ impl Cli {
     /// the user config.
     pub fn term(&self, term: &Term, add: bool, opts: &Opts) -> Result<ListChange, String> {
         let values = std::slice::from_ref(&term.value);
+        if let (true, Some(text)) = (add, &term.text) {
+            let replace = format!("--replace={text}");
+            return self.list(&["terms", "add", &replace], values, opts);
+        }
         match term.label()? {
             Some(l) if add => self.list(&["terms", "add", "--label", &l], values, opts),
             _ if add => self.list(&["terms", "add"], values, opts),
@@ -760,6 +769,7 @@ JSON"#,
             action: "redact".into(),
             preview: "p".into(),
             replacement: r.map(Into::into),
+            fixed_text: false,
             line: None,
             start,
             end,
@@ -808,10 +818,12 @@ JSON"#,
             Term {
                 value: "Lark \"spur\"".into(),
                 name: Some("project x".into()),
+                text: None,
             },
             Term {
                 value: "b".into(),
                 name: None,
+                text: None,
             },
         ];
         cli.redact("text\n", &Opts::default(), &[], &once, &[])
@@ -854,12 +866,19 @@ JSON"#,
         let term = |name: Option<&str>| Term {
             value: "a b".into(),
             name: name.map(Into::into),
+            text: None,
+        };
+        let exact = Term {
+            text: Some("-the client".into()),
+            ..term(None)
         };
         for (t, add, want) in [
             (term(Some("x")), false, "remove"),
             (term(None), true, "add"),
             (term(Some(" ")), true, "add"),
             (term(Some("project x")), true, "add\n--label\nPROJECT_X"),
+            (exact.clone(), true, "add\n--replace=-the client"),
+            (exact, false, "remove"),
         ] {
             cli.term(&t, add, &Opts::default()).unwrap();
             assert_eq!(

@@ -86,6 +86,9 @@ pub fn finding_line(prefix: &str, loc: &str, f: &Finding) -> String {
 /// JSON record of a finding.
 #[derive(Serialize)]
 pub struct JsonFinding<'a> {
+    /// `replacement` is a term's fixed text: `unredact` cannot undo it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_text: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<&'a str>,
     pub rule_id: &'a str,
@@ -114,6 +117,7 @@ impl<'a> JsonFinding<'a> {
         };
         JsonFinding {
             path,
+            fixed_text: false,
             rule_id: f.rule_id.as_str(),
             source: &f.source,
             category: f.category,

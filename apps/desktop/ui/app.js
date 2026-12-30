@@ -39,7 +39,6 @@ function status(msg, isError = false) {
 
 function busy(on) {
   for (const id of ["redact", "restore", "open-file", "save-copy", "clear", "hide-selection", "hide-once", "hide-always"]) $(id).disabled = on;
-  if (!on) showExact();
 }
 
 function setOutput(text) {
@@ -355,13 +354,10 @@ function openHidePanel() {
   $("term-name").focus();
 }
 
-// Terms saved for good always get a placeholder, so only "This time only"
-// can use the text as typed.
 function showExact() {
   const exact = $("term-exact").checked;
-  $("hide-always").disabled = exact;
   $("term-hint").textContent = exact
-    ? "This time only. Restore cannot bring the original back."
+    ? "Used as it is. Restore cannot bring the original back."
     : "“project x” gives <PROJECT_X_1>, which Restore can bring back.";
 }
 
@@ -374,9 +370,9 @@ function closeHidePanel() {
 async function redactSelection(always) {
   const value = toHide;
   const typed = $("term-name").value.trim();
-  const exact = !always && $("term-exact").checked;
+  const exact = $("term-exact").checked;
   if (exact && !typed) return status("Type the text to use instead.", true);
-  const term = { value, name: exact ? null : typed };
+  const term = { value, name: exact ? null : typed, text: exact && always ? typed : null };
   const before = once;
   const customBefore = custom;
   try {
@@ -385,10 +381,14 @@ async function redactSelection(always) {
       if (c.changed === 0) {
         // Already a term (maybe added by hand): nothing to undo here.
         closeHidePanel();
-        status("That text is already always redacted. To rename it, remove it first (Undo, or [terms] in your nymize config).");
+        status("That text is already always redacted. To change its name or text, remove it first (Undo, or [terms] in your nymize config).");
         return;
       }
-      addChange(`Always redact “${maskText(value)}” (${value.length} characters)`, () =>
+      // A choice for this text only must not hide the saved one.
+      once = once.filter((t) => t.value !== value);
+      custom = custom.filter((o) => !sameValue(o, "term", value));
+      const what = exact ? `with “${typed}”` : `(${value.length} characters)`;
+      addChange(`Always redact “${maskText(value)}” ${what}`, () =>
         invoke("set_term", { term, add: false }),
       );
     } else {

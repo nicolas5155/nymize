@@ -100,15 +100,24 @@
       "properties": {
         "label": {
           "description": "Placeholder label of this value (instead of `[terms] label`).",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replace": {
+          "description": "Text to use as it is instead of a placeholder. `nymize unredact`\ncannot bring the value back. Needs `nymize trust` in project files.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "value": {
           "type": "string"
         }
       },
       "required": [
-        "value",
-        "label"
+        "value"
       ],
       "type": "object"
     },
@@ -385,7 +394,7 @@
           "$ref": "#/$defs/NamedTerm"
         }
       ],
-      "description": "One literal value to hide, optionally with its own placeholder label."
+      "description": "One literal value to hide, optionally with its own placeholder label or\na fixed text."
     },
     "TermsConfig": {
       "additionalProperties": false,

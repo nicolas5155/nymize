@@ -159,7 +159,8 @@ pub struct RedactArgs {
     pub fail_on: Option<Action>,
 
     /// Hide more values in this run only: the first line of stdin is a JSON
-    /// list of them ("value" or {"value": …, "label": …}), the text follows.
+    /// list of them ("value" or {"value": …, "label" or "replace": …}), the
+    /// text follows.
     #[arg(long, conflicts_with_all = ["file", "clipboard"])]
     pub extra_terms: bool,
 }
@@ -272,6 +273,11 @@ pub struct TermsAddArgs {
     /// (default: `[terms] label`).
     #[arg(long, value_name = "NAME", value_parser = label)]
     pub label: Option<String>,
+
+    /// Use this text as it is instead of a placeholder. `nymize unredact`
+    /// cannot bring the values back.
+    #[arg(long, value_name = "TEXT", conflicts_with = "label")]
+    pub replace: Option<String>,
 
     #[command(flatten)]
     pub values: ListValuesArgs,

@@ -49,6 +49,8 @@ case_sensitive = false
 label = "TERM"                         # → <TERM_1>
 # From v0.5.0 a value can have its own name (→ <PROJECT_X_1>):
 # values = [{ value = "Larkspur", label = "PROJECT_X" }, "acme-billing-internal"]
+# or a fixed text instead of a placeholder (`nymize unredact` cannot undo it):
+# values = [{ value = "Larkspur", replace = "the garden project" }]
 severity = "high"
 
 [keys]                                 # extra key names whose values are secret
@@ -176,7 +178,7 @@ process listings. Nothing prints them.
 | Command | Changes |
 |---|---|
 | `nymize safe add` / `remove` | `[safe] hashes`: stores the SHA-256 of each value, not the value. |
-| `nymize terms add` / `remove` | `[terms] values`: stored as written (terms are matched literally). In a committed `.nymize.toml`, everyone with the repository can read them, so the default is your user config. `add --label PROJECT_X` gives the values their own placeholder name (from v0.5.0; earlier versions stop with a config error when they read such an entry). |
+| `nymize terms add` / `remove` | `[terms] values`: stored as written (terms are matched literally). In a committed `.nymize.toml`, everyone with the repository can read them, so the default is your user config. `add --label PROJECT_X` gives the values their own placeholder name, `add --replace "the client"` a fixed text that `nymize unredact` cannot undo (both from v0.5.0; earlier versions stop with a config error when they read such an entry). |
 | `nymize rules disable ID…` / `enable ID…` | `disable`. |
 
 A project file's `[safe]` and `disable` entries apply only after
@@ -209,6 +211,7 @@ ignored until you run `nymize trust` in that project:
 - `packs` that leave out a default pack;
 - a `level` or `[levels]` value lower than what applies without the file;
 - `[terms]` with a lower `severity` or `case_sensitive = true`;
+- terms with `replace` (until trusted, they get a placeholder);
 - overrides of existing rules that lower severity or confidence, or change
   `category`, `pattern`, `keywords`, `min_entropy`, `validator`,
   `secret_group`, `formatter`, `paths`, or add `supersedes`.

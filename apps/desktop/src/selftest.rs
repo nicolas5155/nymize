@@ -55,6 +55,7 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     let term = Term {
         value: "Project Larkspur".into(),
         name: Some("project x".into()),
+        text: None,
     };
     let text = format!("{mail} works on {}\n", term.value);
     // Hide the term in one run only.
@@ -90,6 +91,18 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     let r = cli.redact(&text, &opts, &[], &[], &[])?;
     if r.output.contains(&mail) || !r.output.contains(&term.value) {
         return Err("removing the safe value or the term did not apply".into());
+    }
+    // Always use the user's own text for it.
+    let exact = Term {
+        name: None,
+        text: Some("the client".into()),
+        ..term
+    };
+    cli.term(&exact, true, &opts)?;
+    let r = cli.redact(&text, &opts, &[], &[], &[])?;
+    cli.term(&exact, false, &opts)?;
+    if !r.output.ends_with(" works on the client\n") || !r.findings.iter().any(|f| f.custom) {
+        return Err("saving own text for a term did not apply".into());
     }
     Ok(format!(
         "{version}, {replaced} values replaced and restored, ignore and redact-selection work"

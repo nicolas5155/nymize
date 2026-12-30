@@ -23,6 +23,11 @@ pub const PLACEHOLDER_PATTERN: &str = r"<[A-Z][A-Z0-9_]*_[0-9]+>";
 static PLACEHOLDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(PLACEHOLDER_PATTERN).expect("placeholder regex"));
 
+/// Whether `text` contains something shaped like a placeholder.
+pub fn contains(text: &str) -> bool {
+    PLACEHOLDER.is_match(text.as_bytes())
+}
+
 /// Maps values to placeholders and back.
 pub trait PlaceholderStore {
     /// Returns the placeholder for `value` under `label`, assigning the next

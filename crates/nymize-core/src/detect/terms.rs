@@ -2,6 +2,8 @@
 //! project code names, customer names…). Matched with Aho-Corasick, only at
 //! word boundaries so "acme" does not hit inside "acmeic".
 
+use std::collections::HashMap;
+
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 
 use super::Candidate;
@@ -15,13 +17,17 @@ pub struct TermDetector {
     ac: AhoCorasick,
     /// Label per pattern.
     labels: Vec<String>,
+    /// Fixed texts by value (lowercase unless case-sensitive).
+    fixed: HashMap<Vec<u8>, String>,
+    case_sensitive: bool,
     severity: Severity,
 }
 
 impl TermDetector {
     /// Returns `None` when there are no (non-empty) terms. `label` is for
-    /// terms without their own. For a value listed more than once, a named
-    /// entry wins over a plain one, and a later name over an earlier one.
+    /// terms without their own. For a value listed more than once, an entry
+    /// with a label or a fixed text wins over a plain one, and a later one
+    /// over an earlier one.
     pub fn new(
         terms: &[TermDef],
         case_sensitive: bool,
@@ -29,10 +35,22 @@ impl TermDetector {
         severity: Severity,
     ) -> Option<Self> {
         // The first of equal patterns matches.
-        let named = terms.iter().rev().filter(|t| t.label().is_some());
-        let plain = terms.iter().filter(|t| t.label().is_none());
-        let (values, labels): (Vec<&str>, Vec<String>) = named
-            .chain(plain)
+        let own = |t: &&TermDef| t.label().is_some() || t.replace().is_some();
+        let ordered: Vec<&TermDef> = (terms.iter().rev().filter(own))
+            .chain(terms.iter().filter(|t| !own(t)))
+            .collect();
+        let mut texts: HashMap<Vec<u8>, Option<&str>> = HashMap::new();
+        for t in &ordered {
+            texts
+                .entry(key(t.value().trim().as_bytes(), case_sensitive))
+                .or_insert(t.replace());
+        }
+        let fixed = texts
+            .into_iter()
+            .filter_map(|(k, r)| Some((k, r?.to_owned())))
+            .collect();
+        let (values, labels): (Vec<&str>, Vec<String>) = ordered
+            .iter()
             .map(|t| (t.value().trim(), t.label().unwrap_or(label).to_owned()))
             .filter(|(v, _)| !v.is_empty())
             .unzip();
@@ -47,8 +65,20 @@ impl TermDetector {
         Some(TermDetector {
             ac,
             labels,
+            fixed,
+            case_sensitive,
             severity,
         })
+    }
+
+    /// The fixed text for `value`, a whole term.
+    pub fn fixed(&self, value: &[u8]) -> Option<&str> {
+        if self.fixed.is_empty() {
+            return None;
+        }
+        self.fixed
+            .get(&key(value, self.case_sensitive))
+            .map(String::as_str)
     }
 
     pub fn detect(&self, input: &[u8], out: &mut Vec<Candidate>) {
@@ -71,6 +101,14 @@ impl TermDetector {
                 label: self.labels[m.pattern().as_usize()].clone(),
             });
         }
+    }
+}
+
+fn key(value: &[u8], case_sensitive: bool) -> Vec<u8> {
+    if case_sensitive {
+        value.to_vec()
+    } else {
+        value.to_ascii_lowercase()
     }
 }
 
@@ -112,7 +150,8 @@ mod tests {
         let named = |value: &str, label: &str| {
             TermDef::Named(crate::NamedTerm {
                 value: value.into(),
-                label: label.into(),
+                label: Some(label.into()),
+                replace: None,
             })
         };
         let terms = [
@@ -127,6 +166,23 @@ mod tests {
         d.detect(b"Larkspur acme", &mut out);
         let labels: Vec<&str> = out.iter().map(|c| c.label.as_str()).collect();
         assert_eq!(labels, ["NEW", "TERM"]);
+        assert_eq!(d.fixed(b"larkspur"), None);
+
+        // Fixed texts follow the same order.
+        let text = TermDef::Named(crate::NamedTerm {
+            value: "Larkspur".into(),
+            label: None,
+            replace: Some("it".into()),
+        });
+        let fixed = |terms: &[TermDef], cs: bool, v: &[u8]| {
+            let d = TermDetector::new(terms, cs, "TERM", Severity::High).unwrap();
+            d.fixed(v).map(str::to_owned)
+        };
+        let later = [named("larkspur", "OLD"), text.clone(), "larkspur".into()];
+        assert_eq!(fixed(&later, false, b"LARKSPUR").as_deref(), Some("it"));
+        let earlier = [text.clone(), named("larkspur", "NEW")];
+        assert_eq!(fixed(&earlier, false, b"larkspur"), None);
+        assert_eq!(fixed(&[text], true, b"larkspur"), None);
     }
 
     #[test]

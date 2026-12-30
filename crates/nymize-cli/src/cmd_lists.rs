@@ -10,7 +10,7 @@ use std::io::{IsTerminal as _, Read as _};
 use std::process::ExitCode;
 
 use nymize_core::detect::DETECTORS;
-use nymize_core::{compile_rules, safe_hash};
+use nymize_core::{NamedTerm, TermDef, compile_rules, safe_hash};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
@@ -68,12 +68,26 @@ pub fn safe(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
 }
 
 pub fn terms(base: &Base, cmd: &TermsCommand) -> Result<ExitCode> {
-    let (a, add, label): (&ListValuesArgs, _, _) = match cmd {
-        TermsCommand::Add(a) => (&a.values, true, a.label.as_deref()),
+    let (a, add, own): (&ListValuesArgs, _, _) = match cmd {
+        TermsCommand::Add(a) => {
+            let own = (a.label.as_deref().map(|l| ("label", l)))
+                .or(a.replace.as_deref().map(|r| ("replace", r)));
+            (&a.values, true, own)
+        }
         TermsCommand::Remove(a) => (a, false, None),
     };
     let target = Target::choose(base, &a.scope, false)?;
     let values = read_values(a.null)?;
+    if let Some(("replace", r)) = own {
+        for v in &values {
+            let t = TermDef::Named(NamedTerm {
+                value: v.to_string(),
+                label: None,
+                replace: Some(r.to_owned()),
+            });
+            t.check().map_err(CliError::usage)?;
+        }
+    }
     let case_sensitive = base
         .loaded
         .files
@@ -96,12 +110,12 @@ pub fn terms(base: &Base, cmd: &TermsCommand) -> Result<ExitCode> {
                 if list.iter().any(|e| entry(e).is_some_and(|e| same(e, v))) {
                     continue;
                 }
-                match label {
+                match own {
                     None => list.push(v.as_str()),
-                    Some(l) => {
+                    Some((key, text)) => {
                         let mut t = toml_edit::InlineTable::new();
                         t.insert("value", v.as_str().into());
-                        t.insert("label", l.into());
+                        t.insert(key, text.into());
                         list.push(t);
                     }
                 }
@@ -120,8 +134,15 @@ pub fn terms(base: &Base, cmd: &TermsCommand) -> Result<ExitCode> {
         if add { "added to" } else { "removed from" },
         "term",
     )?;
-    if label.is_some() && changed < values.len() && !base.global.json {
-        note("terms already in the list keep their name; to change it, remove and add them again");
+    if own.is_some() && changed < values.len() && !base.global.json {
+        note(
+            "terms already in the list keep their name or text; to change it, remove and add them again",
+        );
+    }
+    if matches!(own, Some(("replace", _))) && target.project {
+        note(
+            "in a project file, replace texts apply only after `nymize trust`; until then the terms get placeholders",
+        );
     }
     if add && target.project {
         note(

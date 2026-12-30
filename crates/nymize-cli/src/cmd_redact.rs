@@ -3,7 +3,6 @@
 use std::io::{BufRead as _, Read as _};
 use std::process::ExitCode;
 
-use nymize_core::config::check_label;
 use nymize_core::{Action, Finding, StreamRedactor, TermDef};
 use serde::Serialize;
 
@@ -40,13 +39,11 @@ pub fn read_extra_terms() -> Result<Vec<TermDef>> {
     if terms.iter().any(|t| t.value().trim().is_empty()) {
         return Err(bad("a term is empty"));
     }
-    if terms
-        .iter()
-        .filter_map(TermDef::label)
-        .any(|l| check_label(l).is_err())
-    {
+    // Labels may hold anything, so its message is not passed on.
+    if terms.iter().any(|t| t.check().is_err()) {
         return Err(bad(
-            "a label may have only A-Z, 0-9 and _, starting with a letter (max 32)",
+            "a term has a bad label (A-Z, 0-9 and _, max 32) or replace text \
+             (one line, without the value or a placeholder)",
         ));
     }
     Ok(terms)
@@ -114,6 +111,7 @@ fn run_whole(s: &Session, a: &RedactArgs, input: &Input, store: &Store) -> Resul
             .zip(&r.replacements)
             .map(|(f, rep)| JsonFinding {
                 replacement: rep.as_deref(),
+                fixed_text: rep.is_some() && s.engine.fixed_text(f, &text).is_some(),
                 ..JsonFinding::new(f, Some(&index), None)
             })
             .collect();

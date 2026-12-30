@@ -12,6 +12,7 @@
 //!   (a path level must not be below any base level, because path globs
 //!   take precedence over the client level)
 //! - `[terms]` with a lower `severity` or `case_sensitive = true`
+//! - terms with `replace`: they change text for good, without a placeholder
 //! - overrides of existing rules that lower `severity` / `confidence`, or
 //!   change `category`, `pattern`, `keywords`, `min_entropy`, `validator`,
 //!   `secret_group`, `formatter`, `paths` or add `supersedes`
@@ -19,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use crate::config::{ConfigFile, RuleDef};
+use crate::config::{ConfigFile, RuleDef, TermDef};
 use crate::rule::ParsedFile;
 use crate::types::{Confidence, Level, Severity};
 
@@ -226,6 +227,12 @@ pub fn analyze(project: &ConfigFile, base: &Baseline) -> Vec<Weakening> {
         if t.case_sensitive == Some(true) && !base.terms_case_sensitive {
             out.push(Weakening("makes term matching case-sensitive".into()));
         }
+        let n = t.values.iter().filter(|v| v.replace().is_some()).count();
+        if n > 0 {
+            out.push(Weakening(format!(
+                "replaces {n} term(s) with fixed text instead of placeholders"
+            )));
+        }
     }
     for r in &project.rules {
         let id = r.id.get_ref();
@@ -279,6 +286,12 @@ pub fn sanitize(project: &ConfigFile, base: &Baseline) -> ConfigFile {
         }
         if t.case_sensitive == Some(true) && !base.terms_case_sensitive {
             t.case_sensitive = None;
+        }
+        // Still hidden, but with a placeholder.
+        for v in &mut t.values {
+            if let TermDef::Named(n) = v {
+                n.replace = None;
+            }
         }
     }
     for r in &mut c.rules {

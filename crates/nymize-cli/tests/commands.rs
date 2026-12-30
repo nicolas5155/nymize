@@ -577,7 +577,7 @@ fn named_terms() {
     // An existing term keeps its name.
     let o = add(&["--label", "OTHER"], "LARKSPUR\n");
     assert!(o.stderr.contains("0 terms added"), "{}", o.stderr);
-    assert!(o.stderr.contains("keep their name"), "{}", o.stderr);
+    assert!(o.stderr.contains("keep their name or text"), "{}", o.stderr);
     assert_eq!(clean(text), "<PROJECT_X_1> and <TERM_1>\n");
     // Adding another value keeps the named entry; remove finds it.
     assert_eq!(e.run(&["terms", "remove"], Some("larkspur\n")).code, 0);
@@ -673,4 +673,62 @@ fn detectors_can_be_disabled() {
     for d in nymize_core::detect::DETECTORS {
         assert_eq!(e.run(&["rules", "disable", d.id], None).code, 0, "{}", d.id);
     }
+}
+
+#[test]
+fn terms_with_fixed_text() {
+    let e = Env::new();
+    let run = |args: &[&str], stdin: &str| e.run(args, Some(stdin));
+    let text = "larkspur and Larkspur-2\n";
+    let o = run(
+        &["terms", "add", "--replace", "the garden project"],
+        "Larkspur\n",
+    );
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let clean = "the garden project and the garden project-2\n";
+    assert_eq!(run(&["-q"], text).stdout, clean);
+    assert_eq!(run(&["-q", "--stream", "always"], text).stdout, clean);
+    let v: serde_json::Value = serde_json::from_str(&run(&["--json"], text).stdout).unwrap();
+    assert_eq!(v["findings"][0]["replacement"], "the garden project");
+    assert_eq!(v["findings"][0]["fixed_text"], true);
+    // Nothing went to the vault: there is no vault file.
+    let vaults = std::fs::read_dir(e.tmp.path().join("data/vaults"));
+    let stored = vaults.map_or(0, |d| {
+        d.filter(|f| {
+            let p = f.as_ref().unwrap().path();
+            p.extension().is_some_and(|x| x == "vault")
+        })
+        .count()
+    });
+    assert_eq!(stored, 0);
+    // A name for one run wins, then the text is back.
+    let named = format!("[{{\"value\":\"larkspur\",\"label\":\"X\"}}]\n{text}");
+    assert!(
+        run(&["-q", "--extra-terms"], &named)
+            .stdout
+            .starts_with("<X_1> and")
+    );
+    assert_eq!(run(&["terms", "remove"], "LARKSPUR\n").code, 0);
+    assert_eq!(run(&["-q"], text).stdout, text);
+
+    for bad in ["my LARKSPUR", "<EMAIL_1>", " ", "a\nb"] {
+        let o = run(&["terms", "add", "--replace", bad], "Larkspur\n");
+        assert_eq!(o.code, 2, "{bad}");
+        assert!(!o.stderr.contains("Larkspur"), "{}", o.stderr);
+    }
+    assert_eq!(
+        run(&["terms", "add", "--label", "A", "--replace", "b"], "c\n").code,
+        2
+    );
+
+    // In a project file it needs trust; until then: a placeholder.
+    e.write(
+        ".nymize.toml",
+        "version = 1\n[terms]\nvalues = [{ value = \"Larkspur\", replace = \"it\" }]\n",
+    );
+    assert!(run(&["-q"], "Larkspur").stdout.starts_with("<TERM_1>"));
+    let o = e.run(&["trust", "--show"], None);
+    assert!(format!("{}{}", o.stdout, o.stderr).contains("fixed text"));
+    assert_eq!(e.run(&["trust", "-y"], None).code, 0);
+    assert_eq!(run(&["-q"], "Larkspur").stdout, "it");
 }

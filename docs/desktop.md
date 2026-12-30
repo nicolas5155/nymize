@@ -121,12 +121,15 @@ image, files), nothing changes.
   **Restore** works. Select whole words: a part of a word is not replaced.
 
   Tick **Exactly as typed, without < >** to put your text there as it is,
-  for example `the client`. This works only with **This time only**.
+  for example `the client`. With **Always** it is saved in your nymize
+  config and used everywhere, by the command line and the Claude Code
+  plugin too. **Restore** cannot bring the original back.
 - **Your own text for a finding** (from v0.5.0): click the replacement in
   its row, type another text and press Return or **Apply**. It is used for
   every occurrence of that value in this output, also for a value that was
   only a warning. Apply an empty field to go back to the default; Esc
   cancels. Nothing is saved, and it is forgotten when the input changes.
+  To keep a text, use **Redact selection…** and **Always**.
 
   **Restore cannot bring back a value replaced with your own text**: only
   placeholders can be recognised in an answer. The status line says how many

@@ -83,7 +83,8 @@ pub struct TermsConfig {
     pub severity: Option<Severity>,
 }
 
-/// One literal value to hide, optionally with its own placeholder label.
+/// One literal value to hide, optionally with its own placeholder label or
+/// a fixed text.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
@@ -98,7 +99,12 @@ pub enum TermDef {
 pub struct NamedTerm {
     pub value: String,
     /// Placeholder label of this value (instead of `[terms] label`).
-    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Text to use as it is instead of a placeholder. `nymize unredact`
+    /// cannot bring the value back. Needs `nymize trust` in project files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace: Option<String>,
 }
 
 impl TermDef {
@@ -112,8 +118,43 @@ impl TermDef {
     pub fn label(&self) -> Option<&str> {
         match self {
             TermDef::Plain(_) => None,
-            TermDef::Named(t) => Some(&t.label),
+            TermDef::Named(t) => t.label.as_deref(),
         }
+    }
+
+    pub fn replace(&self) -> Option<&str> {
+        match self {
+            TermDef::Plain(_) => None,
+            TermDef::Named(t) => t.replace.as_deref(),
+        }
+    }
+
+    /// Checks the label and the fixed text. Messages never quote the value.
+    pub fn check(&self) -> Result<(), String> {
+        if let Some(l) = self.label() {
+            check_label(l)?;
+        }
+        let Some(r) = self.replace() else {
+            return Ok(());
+        };
+        if self.label().is_some() {
+            return Err("a term can have `label` or `replace`, not both".into());
+        }
+        if r.trim().is_empty() || r.len() > 1000 || r.contains(['\n', '\r']) {
+            return Err("the text of a term must be one line of 1 to 1000 bytes".into());
+        }
+        if r.to_lowercase()
+            .contains(&self.value().trim().to_lowercase())
+        {
+            return Err("the text of a term contains the value it should hide".into());
+        }
+        if crate::placeholder::contains(r) {
+            return Err(
+                "the text of a term looks like a placeholder: unredact would put another value there"
+                    .into(),
+            );
+        }
+        Ok(())
     }
 }
 
@@ -281,13 +322,11 @@ impl ConfigFile {
             check_label(label)
                 .map_err(|m| ConfigError::at(origin, src, find_key(src, "label"), m))?;
         }
-        for label in cfg
-            .terms
-            .iter()
-            .flat_map(|t| &t.values)
-            .filter_map(TermDef::label)
-        {
-            check_label(label).map_err(|m| ConfigError::at(origin, src, src.find(label), m))?;
+        for t in cfg.terms.iter().flat_map(|t| &t.values) {
+            t.check().map_err(|m| {
+                let at = t.label().or(t.replace()).and_then(|s| src.find(s));
+                ConfigError::at(origin, src, at, m)
+            })?;
         }
         for h in cfg.safe.iter().flat_map(|s| {
             s.hashes

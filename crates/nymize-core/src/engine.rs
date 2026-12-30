@@ -121,8 +121,8 @@ pub struct Redacted {
     /// Strongest action among the findings (`Allow` if none).
     pub max_action: Action,
     /// Replacement text per finding (same order as `findings`; `None` when
-    /// the finding was kept). Contains only placeholders and kept context
-    /// such as a public mail domain, never the value.
+    /// the finding was kept). Contains only placeholders, kept context such
+    /// as a public mail domain, and fixed texts of terms, never the value.
     pub replacements: Vec<Option<String>>,
 }
 
@@ -394,6 +394,12 @@ impl Engine {
                 continue;
             }
             output.extend_from_slice(&input[last..f.span.start]);
+            last = f.span.end;
+            if let Some(text) = self.fixed_text(f, input) {
+                output.extend_from_slice(text.as_bytes());
+                replacements.push(Some(text.to_owned()));
+                continue;
+            }
             let formatter = match f.layer {
                 Layer::Decoded(_) => Formatter::Plain,
                 _ => self
@@ -403,7 +409,6 @@ impl Engine {
             let text = render(formatter, &f.label, &input[f.span.clone()], store);
             output.extend_from_slice(text.as_bytes());
             replacements.push(Some(text));
-            last = f.span.end;
         }
         output.extend_from_slice(&input[last..]);
         let max_action = findings
@@ -416,6 +421,15 @@ impl Engine {
             findings,
             max_action,
             replacements,
+        }
+    }
+
+    /// The text the user set for the term `f` (a finding on `input`), used
+    /// instead of a placeholder. It is not stored, so it cannot be restored.
+    pub fn fixed_text(&self, f: &Finding, input: &[u8]) -> Option<&str> {
+        match f.layer {
+            Layer::Term => self.terms.as_ref()?.fixed(&input[f.span.clone()]),
+            _ => None,
         }
     }
 
