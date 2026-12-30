@@ -27,7 +27,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::cli::{Cli, ListChange, Opts, Redaction, Restoration, Skip};
+use crate::cli::{Cli, ListChange, Opts, Redaction, Restoration, Skip, Term};
 use crate::clipboard::Clipboard;
 use crate::settings::{LEVELS, Settings};
 
@@ -242,10 +242,11 @@ async fn redact_text(
     text: String,
     cwd: Option<String>,
     skip: Option<Vec<Skip>>,
+    once: Option<Vec<Term>>,
 ) -> Result<Redaction, String> {
     let (cli, opts) = (state.cli()?, state.opts(cwd));
-    let skip = skip.unwrap_or_default();
-    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts, &skip))
+    let (skip, once) = (skip.unwrap_or_default(), once.unwrap_or_default());
+    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts, &skip, &once))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -264,15 +265,11 @@ async fn set_safe(
         .map_err(|e| e.to_string())?
 }
 
-/// "Always redact": adds (or removes) `values` as terms in the user config.
+/// "Always redact": adds (or removes) a term in the user config.
 #[tauri::command]
-async fn set_terms(
-    state: State<'_, AppState>,
-    values: Vec<String>,
-    add: bool,
-) -> Result<ListChange, String> {
+async fn set_term(state: State<'_, AppState>, term: Term, add: bool) -> Result<ListChange, String> {
     let (cli, opts) = (state.cli()?, state.opts(None));
-    tauri::async_runtime::spawn_blocking(move || cli.terms(&values, add, &opts))
+    tauri::async_runtime::spawn_blocking(move || cli.term(&term, add, &opts))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -634,7 +631,7 @@ fn main() {
             choose_project,
             set_shortcuts_enabled,
             set_safe,
-            set_terms,
+            set_term,
             set_rule_enabled,
         ])
         .setup(setup)

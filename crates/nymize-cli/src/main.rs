@@ -40,6 +40,15 @@ use clap::Parser;
 use crate::args::{Cli, Command};
 use crate::session::{Base, Session, note};
 
+/// `--extra-terms`: they are read before the engine is built.
+fn extra_terms(mut b: Base, a: &args::RedactArgs) -> error::Result<Base> {
+    // Not available with a subcommand (`any_set`).
+    if a.extra_terms {
+        b.loaded.run_terms = cmd_redact::read_extra_terms()?;
+    }
+    Ok(b)
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if cli.command.is_some() && cli.redact.any_set() {
@@ -64,13 +73,15 @@ fn main() -> ExitCode {
         // Detection only: no vault, and no key for one.
         Some(Command::Serve(_)) => Session::without_vault(b).and_then(|s| cmd_serve::run(&s)),
         // Commands that scan text.
-        cmd => Session::from_base(b).and_then(|s| match cmd {
-            None => cmd_redact::run(&s, &cli.redact),
-            Some(Command::Scan(a)) => cmd_scan::run(&s, a),
-            Some(Command::Unredact(a)) => cmd_unredact::run(&s, a),
-            Some(Command::Explain(a)) => cmd_explain::run(&s, a),
-            Some(_) => unreachable!("handled above"),
-        }),
+        cmd => extra_terms(b, &cli.redact)
+            .and_then(Session::from_base)
+            .and_then(|s| match cmd {
+                None => cmd_redact::run(&s, &cli.redact),
+                Some(Command::Scan(a)) => cmd_scan::run(&s, a),
+                Some(Command::Unredact(a)) => cmd_unredact::run(&s, a),
+                Some(Command::Explain(a)) => cmd_explain::run(&s, a),
+                Some(_) => unreachable!("handled above"),
+            }),
     });
     match result {
         Ok(code) => code,

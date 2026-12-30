@@ -17,7 +17,7 @@ use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
-use crate::config::Formatter;
+use crate::config::{Formatter, TermDef};
 use crate::detect::kv::{KvDetector, plausible_value};
 use crate::detect::terms::TermDetector;
 use crate::detect::{Candidate, encoded, entropy, pem};
@@ -51,7 +51,7 @@ pub struct ScanContext {
 #[derive(Debug, Clone)]
 pub struct EngineOptions {
     /// Literal terms (`[terms] values` plus the lines of `[terms] files`).
-    pub terms: Vec<String>,
+    pub terms: Vec<TermDef>,
     pub terms_case_sensitive: bool,
     pub term_label: String,
     pub term_severity: Severity,

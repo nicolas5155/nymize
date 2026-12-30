@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use crate::cli::{Cli, Opts};
+use crate::cli::{Cli, Opts, Term};
 
 pub fn run() -> i32 {
     let mut err = std::io::stderr().lock();
@@ -41,7 +41,7 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
         cwd: dir.to_path_buf(),
         level: None,
     };
-    let r = cli.redact(&text, &opts, &[])?;
+    let r = cli.redact(&text, &opts, &[], &[])?;
     if r.output.contains(&password) || r.replaced < 2 {
         return Err(format!("redaction kept a value ({} replaced)", r.replaced));
     }
@@ -52,21 +52,36 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     let replaced = r.replaced;
     // Always ignore the address, always hide a term; then undo both.
     let mail = "jane.doe@acme-corp.io".to_owned();
-    let term = "Project Larkspur".to_owned();
-    let text = format!("{mail} works on {term}\n");
+    let term = Term {
+        value: "Project Larkspur".into(),
+        name: Some("project x".into()),
+    };
+    let text = format!("{mail} works on {}\n", term.value);
+    // Hide the term in one run only.
+    let r = cli.redact(&text, &opts, &[], std::slice::from_ref(&term))?;
+    if !r.output.contains("<PROJECT_X_1>") || r.output.contains(&term.value) {
+        return Err("redacting a selection once did not apply".into());
+    }
+    if !cli
+        .redact(&text, &opts, &[], &[])?
+        .output
+        .contains(&term.value)
+    {
+        return Err("a selection redacted once was hidden again".into());
+    }
     cli.safe(std::slice::from_ref(&mail), true, &opts)?;
-    cli.terms(std::slice::from_ref(&term), true, &opts)?;
-    let r = cli.redact(&text, &opts, &[])?;
-    if !r.output.contains(&mail) || r.output.contains(&term) {
+    cli.term(&term, true, &opts)?;
+    let r = cli.redact(&text, &opts, &[], &[])?;
+    if !r.output.contains(&mail) || !r.output.contains("<PROJECT_X_1>") {
         return Err("the safe value or the term did not apply".into());
     }
     cli.safe(std::slice::from_ref(&mail), false, &opts)?;
-    cli.terms(std::slice::from_ref(&term), false, &opts)?;
-    let r = cli.redact(&text, &opts, &[])?;
-    if r.output.contains(&mail) || !r.output.contains(&term) {
+    cli.term(&term, false, &opts)?;
+    let r = cli.redact(&text, &opts, &[], &[])?;
+    if r.output.contains(&mail) || !r.output.contains(&term.value) {
         return Err("removing the safe value or the term did not apply".into());
     }
     Ok(format!(
-        "{version}, {replaced} values replaced and restored, ignore and always-redact work"
+        "{version}, {replaced} values replaced and restored, ignore and redact-selection work"
     ))
 }

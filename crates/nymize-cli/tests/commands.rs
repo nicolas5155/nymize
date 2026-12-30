@@ -564,3 +564,82 @@ fn safe_terms_and_rule_toggles() {
     assert_eq!(e.run(&["safe", "add"], Some("\n\n")).code, 2);
     assert_eq!(e.run(&["terms", "add"], Some(&"x".repeat(5000))).code, 2);
 }
+
+#[test]
+fn named_terms() {
+    let e = Env::new();
+    let clean = |text: &str| e.run(&["-q", "--no-vault"], Some(text)).stdout;
+    let add = |args: &[&str], v: &str| e.run(&[&["terms", "add"], args].concat(), Some(v));
+    assert_eq!(add(&["--label", "PROJECT_X"], "Larkspur\n").code, 0);
+    assert_eq!(add(&[], "Bluebell\n").code, 0);
+    let text = "larkspur and Bluebell\n";
+    assert_eq!(clean(text), "<PROJECT_X_1> and <TERM_1>\n");
+    // An existing term keeps its name.
+    let o = add(&["--label", "OTHER"], "LARKSPUR\n");
+    assert!(o.stderr.contains("0 terms added"), "{}", o.stderr);
+    assert!(o.stderr.contains("keep their name"), "{}", o.stderr);
+    assert_eq!(clean(text), "<PROJECT_X_1> and <TERM_1>\n");
+    // Adding another value keeps the named entry; remove finds it.
+    assert_eq!(e.run(&["terms", "remove"], Some("larkspur\n")).code, 0);
+    assert_eq!(clean(text), "larkspur and <TERM_1>\n");
+    assert_eq!(add(&["--label", "project x"], "a b\n").code, 2);
+
+    let bad = e.write(
+        "bad.toml",
+        "version = 1\n[terms]\nvalues = [{ value = \"x y\", label = \"no\" }]\n",
+    );
+    let o = e.run(&["--config", bad.to_str().unwrap()], Some("x"));
+    assert_eq!(o.code, 3);
+    assert!(o.stderr.contains("bad.toml:3:"), "{}", o.stderr);
+}
+
+#[test]
+fn extra_terms_apply_to_one_run() {
+    let e = Env::new();
+    let run = |args: &[&str], stdin: &str| e.run(&[&["--extra-terms"], args].concat(), Some(stdin));
+    let text = "[1] Larkspur\nmoves to Bluebell\n";
+    let list = r#"[{"value":"larkspur","label":"PROJECT_X"},"Bluebell"]"#;
+    let o = run(&["-q"], &format!("{list}\n{text}"));
+    assert_eq!(
+        o.snap(),
+        "exit: 0\n--- stdout\n[1] <PROJECT_X_1>\nmoves to <TERM_1>\n--- stderr\n"
+    );
+    // Offsets count from the start of the text; restoring needs no term.
+    let j = run(&["--json"], &format!("{list}\n{text}"));
+    let v: serde_json::Value = serde_json::from_str(&j.stdout).unwrap();
+    assert_eq!(v["findings"][0]["start"], 4);
+    assert_eq!(e.run(&["-q", "unredact"], Some(&o.stdout)).stdout, text);
+    // Nothing is kept for the next run or written to the config.
+    assert_eq!(e.run(&["-q"], Some(text)).stdout, text);
+    assert!(!e.tmp.path().join("cfg/config.toml").exists());
+    // A name for this run wins over a saved one.
+    e.run(&["terms", "add", "--label", "SAVED"], Some("Larkspur\n"));
+    assert!(
+        run(&["-q"], &format!("{list}\n{text}"))
+            .stdout
+            .contains("<PROJECT_X_")
+    );
+    assert!(
+        run(&["-q"], &format!("[]\n{text}"))
+            .stdout
+            .contains("<SAVED_1>")
+    );
+
+    // Bad lists never reach stdout and are never quoted.
+    for bad in [
+        "Zanzibar",
+        "\"Zanzibar\"\nx",
+        "[\"Zanzibar\", 7]\nx",
+        "[\"Zanzibar\"]",
+        "[\"Zanzibar\", \" \"]\nx",
+        "[{\"value\":\"q\",\"label\":\"Zanzibar\"}]\nx",
+        "",
+    ] {
+        let o = run(&[], bad);
+        assert_eq!((o.code, o.stdout.as_str()), (2, ""), "{bad}");
+        assert!(!o.stderr.contains("Zanzibar"), "{}", o.stderr);
+    }
+    let f = e.write("a.txt", "x");
+    assert_eq!(run(&[f.to_str().unwrap()], "[]\n").code, 2);
+    assert_eq!(run(&["--stream", "always"], "[]\n").code, 2);
+}

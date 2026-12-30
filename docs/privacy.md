@@ -7,8 +7,8 @@
   hosts.
 - It never prints, logs or stores a raw value it found, except in the
   encrypted vault (for `unredact`) and as hashes you choose to safe-list.
-  Terms you add (`[terms]`, `nymize terms add`, the Mac app's Always
-  redact selection) are the exception: they are values you choose to
+  Terms you add (`[terms]`, `nymize terms add`, the Mac app's Redact
+  selection → Always) are the exception: they are values you choose to
   hide, saved as written in your config so they can be found literally.
   Messages show masked previews such as `sk-pr…4bc` or `••••(8)`.
 - Reversible redaction is **pseudonymization, not anonymization**.

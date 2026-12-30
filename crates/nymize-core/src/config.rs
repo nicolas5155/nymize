@@ -71,8 +71,9 @@ pub struct VaultConfig {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TermsConfig {
+    /// Values, each a string or `{ value = "…", label = "…" }`.
     #[serde(default)]
-    pub values: Vec<String>,
+    pub values: Vec<TermDef>,
     /// Files with one value per line.
     #[serde(default)]
     pub files: Vec<String>,
@@ -80,6 +81,52 @@ pub struct TermsConfig {
     /// Placeholder label (default "TERM").
     pub label: Option<String>,
     pub severity: Option<Severity>,
+}
+
+/// One literal value to hide, optionally with its own placeholder label.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum TermDef {
+    Plain(String),
+    Named(NamedTerm),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NamedTerm {
+    pub value: String,
+    /// Placeholder label of this value (instead of `[terms] label`).
+    pub label: String,
+}
+
+impl TermDef {
+    pub fn value(&self) -> &str {
+        match self {
+            TermDef::Plain(v) => v,
+            TermDef::Named(t) => &t.value,
+        }
+    }
+
+    pub fn label(&self) -> Option<&str> {
+        match self {
+            TermDef::Plain(_) => None,
+            TermDef::Named(t) => Some(&t.label),
+        }
+    }
+}
+
+impl From<String> for TermDef {
+    fn from(value: String) -> Self {
+        TermDef::Plain(value)
+    }
+}
+
+impl From<&str> for TermDef {
+    fn from(value: &str) -> Self {
+        TermDef::Plain(value.to_owned())
+    }
 }
 
 /// Extra key names whose values are always secret.
@@ -233,6 +280,14 @@ impl ConfigFile {
         if let Some(label) = cfg.terms.as_ref().and_then(|t| t.label.as_deref()) {
             check_label(label)
                 .map_err(|m| ConfigError::at(origin, src, find_key(src, "label"), m))?;
+        }
+        for label in cfg
+            .terms
+            .iter()
+            .flat_map(|t| &t.values)
+            .filter_map(TermDef::label)
+        {
+            check_label(label).map_err(|m| ConfigError::at(origin, src, src.find(label), m))?;
         }
         for h in cfg.safe.iter().flat_map(|s| {
             s.hashes

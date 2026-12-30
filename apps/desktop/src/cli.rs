@@ -55,6 +55,44 @@ pub struct Skip {
     pub value: String,
 }
 
+/// Text to hide that no rule found, with an optional name for its
+/// placeholder as the user typed it.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct Term {
+    pub value: String,
+    pub name: Option<String>,
+}
+
+impl Term {
+    /// The placeholder label for the name; `None` without one.
+    fn label(&self) -> Result<Option<String>, String> {
+        match self.name.as_deref().map(str::trim) {
+            None | Some("") => Ok(None),
+            Some(n) => label_from(n).map(Some),
+        }
+    }
+}
+
+/// "project x" → `PROJECT_X`.
+fn label_from(name: &str) -> Result<String, String> {
+    if name.chars().any(|c| c.is_alphanumeric() && !c.is_ascii()) {
+        return Err("the name can only have the letters A to Z and digits".into());
+    }
+    let words: Vec<String> = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_uppercase)
+        .collect();
+    let label = words.join("_");
+    if !label.starts_with(|c: char| c.is_ascii_uppercase()) {
+        return Err("the name must start with a letter".into());
+    }
+    if label.len() > 32 {
+        return Err("the name can have at most 32 characters".into());
+    }
+    Ok(label)
+}
+
 /// What a `nymize safe|terms|rules` change did.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ListChange {
@@ -149,9 +187,34 @@ impl Cli {
     }
 
     /// Redacts `text` as the CLI would for an AI tool (`--client agent`).
-    /// Findings matching `skip` are left as they are in the output.
-    pub fn redact(&self, text: &str, opts: &Opts, skip: &[Skip]) -> Result<Redaction, String> {
-        let out = self.run(&["--json", "--client", "agent"], opts, text.as_bytes())?;
+    /// Findings matching `skip` are left as they are in the output; `once`
+    /// is hidden in this run only.
+    pub fn redact(
+        &self,
+        text: &str,
+        opts: &Opts,
+        skip: &[Skip],
+        once: &[Term],
+    ) -> Result<Redaction, String> {
+        let mut args = vec!["--json", "--client", "agent"];
+        let mut stdin = Vec::new();
+        if !once.is_empty() {
+            // On stdin, so the values are not visible in process listings.
+            args.push("--extra-terms");
+            let list = once
+                .iter()
+                .map(|t| {
+                    Ok(match t.label()? {
+                        Some(l) => serde_json::json!({"value": t.value, "label": l}),
+                        None => serde_json::json!(t.value),
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            stdin = serde_json::to_vec(&list).map_err(|e| e.to_string())?;
+            stdin.push(b'\n');
+        }
+        stdin.extend_from_slice(text.as_bytes());
+        let out = self.run(&args, opts, &stdin)?;
         let doc: RedactDoc = parse(&out)?;
         if doc.version != 1 {
             return Err(format!("unsupported nymize output version {}", doc.version));
@@ -223,13 +286,19 @@ impl Cli {
     /// `nymize safe add|remove`: values that are never reported. The CLI
     /// stores only their SHA-256 hashes, in the user config.
     pub fn safe(&self, values: &[String], add: bool, opts: &Opts) -> Result<ListChange, String> {
-        self.list("safe", values, add, opts)
+        let verb = if add { "add" } else { "remove" };
+        self.list(&["safe", verb], values, opts)
     }
 
-    /// `nymize terms add|remove`: literal values that are always hidden, in
+    /// `nymize terms add|remove`: a literal value that is always hidden, in
     /// the user config.
-    pub fn terms(&self, values: &[String], add: bool, opts: &Opts) -> Result<ListChange, String> {
-        self.list("terms", values, add, opts)
+    pub fn term(&self, term: &Term, add: bool, opts: &Opts) -> Result<ListChange, String> {
+        let values = std::slice::from_ref(&term.value);
+        match term.label()? {
+            Some(l) if add => self.list(&["terms", "add", "--label", &l], values, opts),
+            _ if add => self.list(&["terms", "add"], values, opts),
+            _ => self.list(&["terms", "remove"], values, opts),
+        }
     }
 
     /// `nymize rules disable|enable ID`, in the user config.
@@ -239,26 +308,16 @@ impl Cli {
         parse_change(&out)
     }
 
-    fn list(
-        &self,
-        what: &str,
-        values: &[String],
-        add: bool,
-        opts: &Opts,
-    ) -> Result<ListChange, String> {
+    fn list(&self, command: &[&str], values: &[String], opts: &Opts) -> Result<ListChange, String> {
         if values.is_empty() {
             return Err("nothing selected".into());
         }
         if values.iter().any(|v| v.contains('\0')) {
             return Err("values cannot contain NUL characters".into());
         }
-        let verb = if add { "add" } else { "remove" };
+        let args = [&["--json"], command, &["--user", "-0"]].concat();
         let stdin = values.join("\0");
-        let out = self.run(
-            &["--json", what, verb, "--user", "-0"],
-            opts,
-            stdin.as_bytes(),
-        )?;
+        let out = self.run(&args, opts, stdin.as_bytes())?;
         parse_change(&out)
     }
 
@@ -524,7 +583,7 @@ JSON"#,
             cwd: d.path().into(),
             level: Some("strict".into()),
         };
-        let r = cli.redact("é abc123\n", &opts, &[]).unwrap();
+        let r = cli.redact("é abc123\n", &opts, &[], &[]).unwrap();
         assert_eq!(r.output, "é <SECRET_1>\n");
         assert_eq!(r.replaced, 1);
         assert_eq!(r.vault.as_deref(), Some("global"));
@@ -560,7 +619,7 @@ JSON"#,
         let d = tempfile::tempdir().unwrap();
         let cli = three_findings(d.path());
         let text = "aaa bbb aaa";
-        let r = cli.redact(text, &Opts::default(), &[]).unwrap();
+        let r = cli.redact(text, &Opts::default(), &[], &[]).unwrap();
         let groups: Vec<usize> = r.findings.iter().map(|f| f.group).collect();
         assert_eq!(groups, [0, 1, 0]);
         assert_eq!(r.output, "<E_1> <E_2> <E_1>");
@@ -569,7 +628,7 @@ JSON"#,
             rule_id: "pii.email".into(),
             value: "aaa".into(),
         }];
-        let r = cli.redact(text, &Opts::default(), &skip).unwrap();
+        let r = cli.redact(text, &Opts::default(), &skip, &[]).unwrap();
         assert_eq!(r.output, "aaa <E_2> aaa");
         assert_eq!(r.replaced, 1);
         let skipped: Vec<bool> = r.findings.iter().map(|f| f.skipped).collect();
@@ -580,7 +639,9 @@ JSON"#,
             value: "aaa".into(),
         }];
         assert_eq!(
-            cli.redact(text, &Opts::default(), &other).unwrap().replaced,
+            cli.redact(text, &Opts::default(), &other, &[])
+                .unwrap()
+                .replaced,
             3
         );
     }
@@ -611,6 +672,57 @@ JSON"#,
         assert!(rebuild("short", &[f(2, 40, Some("<X>"))], &[false]).is_err());
     }
 
+    #[test]
+    fn names_become_labels() {
+        for (name, label) in [
+            ("project x", "PROJECT_X"),
+            ("  Acme -- Corp. ", "ACME_CORP"),
+            ("X1", "X1"),
+        ] {
+            assert_eq!(label_from(name).unwrap(), label);
+        }
+        for bad in ["1st", "--", "Müller", &"x".repeat(33)] {
+            assert!(label_from(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn one_off_terms_go_before_the_text() {
+        let d = tempfile::tempdir().unwrap();
+        let (args, stdin) = (d.path().join("args"), d.path().join("stdin"));
+        let cli = fake(
+            d.path(),
+            &format!(
+                r#"printf '%s\n' "$@" > {}; cat > {}; echo '{{"version":1,"output":"","findings":[],"summary":{{"replaced":0}},"vault":null}}'"#,
+                args.display(),
+                stdin.display()
+            ),
+        );
+        let once = [
+            Term {
+                value: "Lark \"spur\"".into(),
+                name: Some("project x".into()),
+            },
+            Term {
+                value: "b".into(),
+                name: None,
+            },
+        ];
+        cli.redact("text\n", &Opts::default(), &[], &once).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&args).unwrap(),
+            "--json\n--client\nagent\n--extra-terms\n"
+        );
+        let sent = std::fs::read_to_string(&stdin).unwrap();
+        let (list, text) = sent.split_once('\n').unwrap();
+        assert_eq!(text, "text\n");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(list).unwrap(),
+            serde_json::json!([{"value": "Lark \"spur\"", "label": "PROJECT_X"}, "b"])
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn list_changes_send_values_on_stdin() {
@@ -633,11 +745,23 @@ JSON"#,
             "--json\nsafe\nadd\n--user\n-0\n"
         );
         assert_eq!(std::fs::read(&stdin).unwrap(), b"a b\0c\nd");
-        cli.terms(&values[..1], false, &Opts::default()).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(&args).unwrap(),
-            "--json\nterms\nremove\n--user\n-0\n"
-        );
+        let term = |name: Option<&str>| Term {
+            value: "a b".into(),
+            name: name.map(Into::into),
+        };
+        for (t, add, want) in [
+            (term(Some("x")), false, "remove"),
+            (term(None), true, "add"),
+            (term(Some(" ")), true, "add"),
+            (term(Some("project x")), true, "add\n--label\nPROJECT_X"),
+        ] {
+            cli.term(&t, add, &Opts::default()).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(&args).unwrap(),
+                format!("--json\nterms\n{want}\n--user\n-0\n")
+            );
+            assert_eq!(std::fs::read(&stdin).unwrap(), b"a b");
+        }
         cli.toggle_rule("pii.phone", false, &Opts::default())
             .unwrap();
         assert_eq!(
@@ -666,7 +790,7 @@ JSON"#,
     fn errors_carry_the_cli_message() {
         let d = tempfile::tempdir().unwrap();
         let cli = fake(d.path(), "echo 'nymize: vault key: locked' >&2; exit 5");
-        let e = cli.redact("x", &Opts::default(), &[]).unwrap_err();
+        let e = cli.redact("x", &Opts::default(), &[], &[]).unwrap_err();
         assert_eq!(e, "nymize: vault key: locked");
         let cli = fake(d.path(), "exit 4");
         assert!(
@@ -676,7 +800,7 @@ JSON"#,
         );
         let cli = fake(d.path(), "echo not json");
         assert!(
-            cli.redact("x", &Opts::default(), &[])
+            cli.redact("x", &Opts::default(), &[], &[])
                 .unwrap_err()
                 .contains("unexpected output")
         );

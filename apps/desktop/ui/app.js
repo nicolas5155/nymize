@@ -17,6 +17,12 @@ let file = null;
 // Values left as they are in this run ("Ignore → This time"): rule id and
 // exact text. Cleared when the input changes.
 let skip = [];
+// Text hidden in this run only ("Redact selection → This time only"): the
+// text and an optional name. Cleared when the input changes.
+let once = [];
+// The last selection in the highlighted view: using the name field or the
+// menu can clear the window's own selection.
+let marked = "";
 // The text and findings of the last redaction (for the Ignore actions).
 let last = null;
 // Changes saved to the nymize config in this window, each with an undo.
@@ -38,6 +44,7 @@ function setOutput(text) {
 }
 
 function showEditor() {
+  marked = "";
   highlight.hidden = true;
   input.hidden = false;
   $("edit").hidden = true;
@@ -63,6 +70,7 @@ function cwd() {
 // The input with each finding marked; titles show only masked previews.
 function renderHighlight(text, findings) {
   highlight.replaceChildren();
+  marked = "";
   let pos = 0;
   findings
     .map((f, i) => ({ ...f, i }))
@@ -184,6 +192,14 @@ function ignoreMenu(f, value, count) {
   return sel;
 }
 
+// Drops the choices that were for the current input only.
+function forgetRun() {
+  skip = [];
+  once = [];
+  last = null;
+  renderChanges();
+}
+
 // Changes saved to the nymize config, listed with Undo until the window
 // closes. Labels show rule ids and masked previews only.
 function addChange(label, undo) {
@@ -194,18 +210,31 @@ function addChange(label, undo) {
 function renderChanges() {
   const ul = $("changes");
   ul.replaceChildren();
-  ul.hidden = changes.length === 0;
-  changes.forEach((c, i) => {
+  const thisTime = once.map((t) => ({
+    text: `This time only: redact “${maskText(t.value)}”`,
+    undo: () => {
+      once = once.filter((o) => o !== t);
+    },
+  }));
+  const saved = changes.map((c) => ({
+    text: `Saved to your nymize config: ${c.label}`,
+    undo: async () => {
+      await c.undo();
+      changes = changes.filter((o) => o !== c);
+    },
+  }));
+  const rows = [...thisTime, ...saved];
+  ul.hidden = rows.length === 0;
+  for (const c of rows) {
     const li = document.createElement("li");
     const text = document.createElement("span");
-    text.textContent = `Saved to your nymize config: ${c.label}`;
+    text.textContent = c.text;
     const undo = document.createElement("button");
     undo.type = "button";
     undo.textContent = "Undo";
     undo.addEventListener("click", async () => {
       try {
         await c.undo();
-        changes.splice(i, 1);
         renderChanges();
         if (last) await redact();
         else status("Undone.");
@@ -215,34 +244,61 @@ function renderChanges() {
     });
     li.append(text, undo);
     ul.append(li);
-  });
+  }
 }
 
 // The text selected in the input (editor or highlighted view).
 function selectedText() {
   if (!input.hidden) return input.value.slice(input.selectionStart, input.selectionEnd);
-  const sel = window.getSelection();
-  if (sel && !highlight.hidden && highlight.contains(sel.anchorNode)) return sel.toString();
-  return "";
+  return highlight.hidden ? "" : marked;
 }
 
-async function addTerm() {
+function rememberSelection() {
+  const sel = window.getSelection();
+  if (sel && !highlight.hidden && highlight.contains(sel.anchorNode) && highlight.contains(sel.focusNode)) {
+    marked = sel.toString();
+  }
+}
+
+function maskText(v) {
+  return v.length <= 4 ? "••••" : `${v.slice(0, 2)}…${v.slice(-2)}`;
+}
+
+async function redactSelection(always) {
   const value = selectedText().trim();
-  if (!value) return status("Select the text nymize missed first, then click “Always redact selection”.");
+  if (!value) return status("Select the text nymize missed first, then choose “Redact selection”.");
   if (value.includes("\n")) return status("Select text on one line.", true);
   if (value.length < 2 || value.length > 200) return status("Select 2 to 200 characters.", true);
+  const term = { value, name: $("term-name").value };
+  const before = once;
   try {
-    const c = await invoke("set_terms", { values: [value], add: true });
-    if (c.changed === 0) {
-      // Already a term (maybe added by hand): nothing to undo here.
-      status("That text is already always redacted (see [terms] in your nymize config).");
+    if (always) {
+      const c = await invoke("set_term", { term, add: true });
+      if (c.changed === 0) {
+        // Already a term (maybe added by hand): nothing to undo here.
+        status("That text is already always redacted. To rename it, remove it first (Undo, or [terms] in your nymize config).");
+        return;
+      }
+      addChange(`Always redact “${maskText(value)}” (${value.length} characters)`, () =>
+        invoke("set_term", { term, add: false }),
+      );
+    } else {
+      once = [...once.filter((t) => t.value !== value), term];
+    }
+    if (!(await redact())) {
+      once = before;
       return;
     }
-    const masked = value.length <= 4 ? "••••" : `${value.slice(0, 2)}…${value.slice(-2)}`;
-    addChange(`Always redact “${masked}” (${value.length} characters)`, () =>
-      invoke("set_terms", { values: [value], add: false }),
+    $("term-name").value = "";
+    renderChanges();
+    const hidden = last.findings.some(
+      (f) => f.replacement && !f.skipped && last.text.slice(f.start, f.end).toLowerCase().includes(value.toLowerCase()),
     );
-    await redact();
+    if (!hidden) {
+      once = before;
+      renderChanges();
+      status("That text was not replaced. Select whole words, and check that it is not on your ignore list.", true);
+    }
   } catch (e) {
     status(String(e), true);
   }
@@ -258,13 +314,17 @@ function focusFinding(i) {
   }
 }
 
+// Returns whether it worked.
 async function redact() {
   const text = input.value;
-  if (!text) return status("Nothing to redact: paste text or open a file.");
+  if (!text) {
+    status("Nothing to redact: paste text or open a file.");
+    return false;
+  }
   busy(true);
   status("Redacting…");
   try {
-    const r = await invoke("redact_text", { text, cwd: cwd(), skip });
+    const r = await invoke("redact_text", { text, cwd: cwd(), skip, once });
     last = { text, findings: r.findings };
     setOutput(r.output);
     renderFindings(r.findings, text);
@@ -279,8 +339,10 @@ async function redact() {
           (kept ? `, ${kept} kept as warnings` : "") +
           (r.vault ? ` · vault ${r.vault.slice(0, 12)}` : " · vault off"),
     );
+    return true;
   } catch (e) {
     status(String(e), true);
+    return false;
   } finally {
     busy(false);
   }
@@ -311,8 +373,7 @@ async function openPath(path) {
   try {
     const view = await invoke("open_file", { path });
     file = view;
-    skip = [];
-    last = null;
+    forgetRun();
     $("file").textContent = view.path;
     setOutput("");
     renderFindings([]);
@@ -334,8 +395,8 @@ async function openPath(path) {
 // with their Undo; level and project folder stay as set.
 function clearAll() {
   file = null;
-  skip = [];
-  last = null;
+  forgetRun();
+  $("term-name").value = "";
   input.value = "";
   $("file").textContent = "";
   $("big-file").hidden = true;
@@ -371,11 +432,15 @@ function wire() {
   $("redact").addEventListener("click", redact);
   $("restore").addEventListener("click", restore);
   $("edit").addEventListener("click", showEditor);
-  $("add-term").addEventListener("click", addTerm);
+  $("add-term").addEventListener("change", (e) => {
+    const choice = e.target.value;
+    e.target.value = "";
+    redactSelection(choice === "always");
+  });
+  document.addEventListener("selectionchange", rememberSelection);
   $("clear").addEventListener("click", clearAll);
   input.addEventListener("input", () => {
-    skip = [];
-    last = null;
+    forgetRun();
   });
   document.addEventListener("keydown", (e) => {
     if (e.metaKey && e.key === "Enter") {

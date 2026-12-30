@@ -47,6 +47,8 @@ values = ["Project Nightingale", "acme-billing-internal"]
 files = ["~/.config/nymize/terms.txt"] # one value per line
 case_sensitive = false
 label = "TERM"                         # → <TERM_1>
+# From v0.5.0 a value can have its own name (→ <PROJECT_X_1>):
+# values = [{ value = "Larkspur", label = "PROJECT_X" }, "acme-billing-internal"]
 severity = "high"
 
 [keys]                                 # extra key names whose values are secret
@@ -174,13 +176,20 @@ process listings. Nothing prints them.
 | Command | Changes |
 |---|---|
 | `nymize safe add` / `remove` | `[safe] hashes`: stores the SHA-256 of each value, not the value. |
-| `nymize terms add` / `remove` | `[terms] values`: stored as written (terms are matched literally). In a committed `.nymize.toml`, everyone with the repository can read them, so the default is your user config. |
+| `nymize terms add` / `remove` | `[terms] values`: stored as written (terms are matched literally). In a committed `.nymize.toml`, everyone with the repository can read them, so the default is your user config. `add --label PROJECT_X` gives the values their own placeholder name (from v0.5.0; earlier versions stop with a config error when they read such an entry). |
 | `nymize rules disable ID…` / `enable ID…` | `disable`. |
 
 A project file's `[safe]` and `disable` entries apply only after
 `nymize trust` (see below). With `--json`, each command prints
 `{"version": 1, "file": …, "changed": …, "total": …}`. The Mac app uses
-these commands for its Ignore and Always redact actions.
+these commands for its Ignore and Redact selection actions.
+
+To hide a value in one run only, without saving it, pass `--extra-terms`:
+the first line of stdin is a JSON list of values, the text follows.
+
+```sh
+printf '%s\n' '[{"value":"Larkspur","label":"PROJECT_X"},"Bluebell"]' "$text" | nymize --extra-terms
+```
 
 Documentation values (AWS `…EXAMPLE` keys, RFC 5737 IP ranges, RFC 2606
 domains, 555-01xx phone numbers, published test card numbers) are

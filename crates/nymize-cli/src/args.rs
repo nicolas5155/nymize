@@ -126,6 +126,7 @@ impl RedactArgs {
             || self.diff
             || self.stream != StreamMode::Auto
             || self.fail_on.is_some()
+            || self.extra_terms
     }
 }
 
@@ -156,6 +157,11 @@ pub struct RedactArgs {
     /// (allow, warn, redact, ask, block).
     #[arg(long, value_name = "ACTION")]
     pub fail_on: Option<Action>,
+
+    /// Hide more values in this run only: the first line of stdin is a JSON
+    /// list of them ("value" or {"value": …, "label": …}), the text follows.
+    #[arg(long, conflicts_with_all = ["file", "clipboard"])]
+    pub extra_terms: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -178,7 +184,7 @@ pub enum Command {
     Safe(ListCommand),
     /// Literal values that are always hidden ([terms] values).
     #[command(subcommand)]
-    Terms(ListCommand),
+    Terms(TermsCommand),
     /// Show the effective configuration or its JSON schema.
     #[command(subcommand)]
     Config(ConfigCommand),
@@ -243,13 +249,36 @@ pub struct RulesToggleArgs {
     pub scope: Scope,
 }
 
-/// `nymize safe` and `nymize terms`.
+/// `nymize safe`.
 #[derive(Debug, Subcommand)]
 pub enum ListCommand {
     /// Add values, read from stdin (one per line) or typed hidden on a terminal.
     Add(ListValuesArgs),
     /// Remove values, read like `add`.
     Remove(ListValuesArgs),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TermsCommand {
+    /// Add values, read from stdin (one per line) or typed hidden on a terminal.
+    Add(TermsAddArgs),
+    /// Remove values, read like `add`.
+    Remove(ListValuesArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TermsAddArgs {
+    /// Placeholder name for these values: PROJECT gives <PROJECT_1>
+    /// (default: `[terms] label`).
+    #[arg(long, value_name = "NAME", value_parser = label)]
+    pub label: Option<String>,
+
+    #[command(flatten)]
+    pub values: ListValuesArgs,
+}
+
+fn label(s: &str) -> Result<String, String> {
+    nymize_core::config::check_label(s).map(|()| s.to_owned())
 }
 
 #[derive(Debug, Args)]

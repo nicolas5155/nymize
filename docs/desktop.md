@@ -105,14 +105,21 @@ image, files), nothing changes.
     `[safe] hashes` of your nymize config.
   - **Turn off *rule* everywhere**: adds the rule to `disable` in your
     nymize config. For rules that are only noise for you.
-- **Always redact selection**: select text nymize missed, such as a
-  project or customer name, and click it. The text is saved in `[terms]`
-  of your nymize config and hidden from then on, everywhere. Unlike ignored
-  values, terms are saved as written, because nymize has to find them
-  literally; don't use this for passwords or keys: for a token format,
-  create a rule with `nymize rules add`.
-- Changes saved to your config are listed above the findings with
-  **Undo** while the window is open. Later, use `nymize safe remove`,
+- **Redact selection…** (from v0.5.0): select text nymize missed, such as a
+  project or customer name, then choose:
+  - **This time only**: every place it occurs is replaced in this output.
+    Nothing is saved to your config; it is forgotten when the input changes.
+  - **Always**: also saved in `[terms]` of your nymize config and hidden from
+    then on, everywhere. Unlike ignored values, terms are saved as written,
+    because nymize has to find them literally; don't use this for passwords
+    or keys: for a token format, create a rule with `nymize rules add`.
+
+  Type a **Name** first to choose the placeholder: `project x` gives
+  `<PROJECT_X_1>` (letters, digits, at most 32 characters). Without one it
+  is `<TERM_1>`. Select whole words: a part of a word is not replaced.
+  Either way the value is kept in the encrypted vault, so **Restore** works.
+- Changes saved to your config, and text redacted this time only, are
+  listed above the findings with **Undo** while the window is open. Later, use `nymize safe remove`,
   `nymize terms remove` or `nymize rules enable` (see
   [config.md](config.md#changing-lists-from-the-command-line)).
 - **Clear**: empties the input, output and findings and closes the opened
@@ -179,8 +186,11 @@ On a Mac, with the dmg from the release:
    only** on the first: both stay in the output, **Undo** replaces them
    again. **Always (this value)**: the row disappears and an Undo line
    appears; Undo brings it back.
-6. Select a word in the input that was not found, **Always redact
-   selection**: it is replaced as `<TERM_1>`; Undo removes it.
+6. Select a word in the input that was not found, **Redact selection… →
+   This time only**: it is replaced as `<TERM_1>`; Undo brings it back. Do
+   it again in the highlighted view, now typing the name `project x` after
+   selecting: `<PROJECT_X_1>`. **Always** does the same and shows a "Saved
+   to your nymize config" line; Undo removes it.
 7. **Clear**: input, output and findings are empty and the cursor is in the
    input; paste new text and Redact works.
 8. Drop a file from a folder with a `.nymize.toml` that sets

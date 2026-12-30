@@ -1,8 +1,10 @@
 //! `nymize [FILE]`: cleaned text to stdout, masked summary to stderr.
 
+use std::io::{BufRead as _, Read as _};
 use std::process::ExitCode;
 
-use nymize_core::{Action, Finding, StreamRedactor};
+use nymize_core::config::check_label;
+use nymize_core::{Action, Finding, StreamRedactor, TermDef};
 use serde::Serialize;
 
 use crate::args::{RedactArgs, StreamMode};
@@ -15,14 +17,49 @@ use crate::store::Store;
 /// Findings listed in the stderr summary of a stream (the rest are counted).
 const STREAM_NOTES: usize = 50;
 
+/// Longest `--extra-terms` line.
+const EXTRA_TERMS_MAX: u64 = 1 << 20;
+
+/// The first line of stdin (`--extra-terms`). Errors never quote it.
+pub fn read_extra_terms() -> Result<Vec<TermDef>> {
+    let mut line = Vec::new();
+    std::io::stdin()
+        .lock()
+        .take(EXTRA_TERMS_MAX)
+        .read_until(b'\n', &mut line)
+        .map_err(|e| CliError::io_on("stdin", e))?;
+    let bad = |m: &str| CliError::usage(format!("--extra-terms: {m}"));
+    // Without its end, the rest of the list would be taken for the text.
+    if line.last() != Some(&b'\n') {
+        return Err(bad(
+            "the first line of stdin must be a JSON list (at most 1 MiB)",
+        ));
+    }
+    let terms: Vec<TermDef> = serde_json::from_slice(&line)
+        .map_err(|_| bad("the first line of stdin is not a JSON list of terms"))?;
+    if terms.iter().any(|t| t.value().trim().is_empty()) {
+        return Err(bad("a term is empty"));
+    }
+    if terms
+        .iter()
+        .filter_map(TermDef::label)
+        .any(|l| check_label(l).is_err())
+    {
+        return Err(bad(
+            "a label may have only A-Z, 0-9 and _, starting with a letter (max 32)",
+        ));
+    }
+    Ok(terms)
+}
+
 pub fn run(s: &Session, a: &RedactArgs) -> Result<ExitCode> {
     let input = Input::from_arg(a.file.as_deref(), a.clipboard);
-    let needs_whole = a.diff || s.global.json || a.clipboard;
+    let needs_whole = a.diff || s.global.json || a.clipboard || a.extra_terms;
     let stream = match a.stream {
         StreamMode::Never => false,
         StreamMode::Always if needs_whole => {
             return Err(CliError::usage(
-                "--stream always cannot be combined with --diff, --json or --clipboard",
+                "--stream always cannot be combined with --diff, --json, --clipboard or --extra-terms",
             ));
         }
         StreamMode::Always => true,

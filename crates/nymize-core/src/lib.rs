@@ -22,7 +22,7 @@ pub mod trust;
 pub mod types;
 pub mod validate;
 
-pub use config::{ConfigFile, Formatter, RuleDef, Validator};
+pub use config::{ConfigFile, Formatter, NamedTerm, RuleDef, TermDef, Validator};
 pub use engine::{Engine, EngineOptions, Redacted, ScanContext};
 pub use error::{ConfigError, Origin};
 pub use explain::{ExplainedFinding, Explanation, Reason, Suppressed};

@@ -70,6 +70,15 @@ button, select {
   border-radius: 6px;
   padding: 3px 10px;
 }
+#term-name {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  width: 15ch;
+}
 button:disabled { opacity: 0.5; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 

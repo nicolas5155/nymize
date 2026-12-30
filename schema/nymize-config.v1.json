@@ -95,6 +95,23 @@
       },
       "type": "object"
     },
+    "NamedTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Placeholder label of this value (instead of `[terms] label`).",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "type": "object"
+    },
     "PathLevel": {
       "additionalProperties": false,
       "properties": {
@@ -359,6 +376,17 @@
       ],
       "type": "string"
     },
+    "TermDef": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/NamedTerm"
+        }
+      ],
+      "description": "One literal value to hide, optionally with its own placeholder label."
+    },
     "TermsConfig": {
       "additionalProperties": false,
       "description": "Literal values that are always hidden.",
@@ -396,8 +424,9 @@
         },
         "values": {
           "default": [],
+          "description": "Values, each a string or `{ value = \"…\", label = \"…\" }`.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/TermDef"
           },
           "type": "array"
         }

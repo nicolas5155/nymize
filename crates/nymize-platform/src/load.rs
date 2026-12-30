@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use nymize_core::trust::{self, Baseline, Weakening};
-use nymize_core::{ConfigError, Engine, EngineOptions, Origin, ParsedFile, compile_rules};
+use nymize_core::{ConfigError, Engine, EngineOptions, Origin, ParsedFile, TermDef, compile_rules};
 
 use crate::dirs::{Dirs, expand_tilde};
 use crate::fsutil::sha256_hex;
@@ -58,6 +58,8 @@ pub struct Loaded {
     pub project_config: Option<ProjectConfig>,
     /// Lines read from `[terms] files`.
     pub file_terms: Vec<String>,
+    /// Terms for this run only, set by the caller (not from any file).
+    pub run_terms: Vec<TermDef>,
     /// Packs in effect.
     pub packs: Vec<String>,
 }
@@ -201,6 +203,7 @@ pub fn load(dirs: &Dirs, opts: &LoadOptions) -> Result<Loaded, LoadError> {
         project,
         project_config,
         file_terms,
+        run_terms: Vec::new(),
         packs,
     })
 }
@@ -229,7 +232,9 @@ impl Loaded {
     /// Engine options from all layers plus terms read from term files.
     pub fn engine_options(&self) -> Result<EngineOptions, ConfigError> {
         let mut o = EngineOptions::from_files(&self.files)?;
-        o.terms.extend(self.file_terms.iter().cloned());
+        o.terms
+            .extend(self.file_terms.iter().cloned().map(TermDef::from));
+        o.terms.extend(self.run_terms.iter().cloned());
         Ok(o)
     }
 

@@ -5,6 +5,7 @@
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 
 use super::Candidate;
+use crate::config::TermDef;
 use crate::types::{Category, Confidence, Layer, Severity};
 
 pub const TERM_ID: &str = "term";
@@ -12,34 +13,40 @@ pub const TERM_ID: &str = "term";
 #[derive(Debug, Clone)]
 pub struct TermDetector {
     ac: AhoCorasick,
-    label: String,
+    /// Label per pattern.
+    labels: Vec<String>,
     severity: Severity,
 }
 
 impl TermDetector {
-    /// Returns `None` when there are no (non-empty) terms.
+    /// Returns `None` when there are no (non-empty) terms. `label` is for
+    /// terms without their own. For a value listed more than once, a named
+    /// entry wins over a plain one, and a later name over an earlier one.
     pub fn new(
-        terms: &[String],
+        terms: &[TermDef],
         case_sensitive: bool,
         label: &str,
         severity: Severity,
     ) -> Option<Self> {
-        let terms: Vec<&str> = terms
-            .iter()
-            .map(|t| t.trim())
-            .filter(|t| !t.is_empty())
-            .collect();
-        if terms.is_empty() {
+        // The first of equal patterns matches.
+        let named = terms.iter().rev().filter(|t| t.label().is_some());
+        let plain = terms.iter().filter(|t| t.label().is_none());
+        let (values, labels): (Vec<&str>, Vec<String>) = named
+            .chain(plain)
+            .map(|t| (t.value().trim(), t.label().unwrap_or(label).to_owned()))
+            .filter(|(v, _)| !v.is_empty())
+            .unzip();
+        if values.is_empty() {
             return None;
         }
         let ac = AhoCorasickBuilder::new()
             .ascii_case_insensitive(!case_sensitive)
             .match_kind(MatchKind::LeftmostLongest)
-            .build(&terms)
+            .build(&values)
             .ok()?;
         Some(TermDetector {
             ac,
-            label: label.to_owned(),
+            labels,
             severity,
         })
     }
@@ -61,7 +68,7 @@ impl TermDetector {
                 confidence: Confidence::High,
                 layer: Layer::Term,
                 span: m.range(),
-                label: self.label.clone(),
+                label: self.labels[m.pattern().as_usize()].clone(),
             });
         }
     }
@@ -72,7 +79,7 @@ mod tests {
     use super::*;
 
     fn run(terms: &[&str], cs: bool, s: &str) -> Vec<String> {
-        let terms: Vec<String> = terms.iter().map(|t| t.to_string()).collect();
+        let terms: Vec<TermDef> = terms.iter().map(|t| (*t).into()).collect();
         let d = TermDetector::new(&terms, cs, "TERM", Severity::High).unwrap();
         let mut out = Vec::new();
         d.detect(s.as_bytes(), &mut out);
@@ -98,6 +105,28 @@ mod tests {
             ["acme-billing"]
         );
         assert_eq!(run(&["-x-"], false, "a-x-b"), ["-x-"]);
+    }
+
+    #[test]
+    fn names_win_over_plain_and_later_over_earlier() {
+        let named = |value: &str, label: &str| {
+            TermDef::Named(crate::NamedTerm {
+                value: value.into(),
+                label: label.into(),
+            })
+        };
+        let terms = [
+            "larkspur".into(),
+            named("Larkspur", "OLD"),
+            named("larkspur", "NEW"),
+            "LARKSPUR".into(),
+            "acme".into(),
+        ];
+        let d = TermDetector::new(&terms, false, "TERM", Severity::High).unwrap();
+        let mut out = Vec::new();
+        d.detect(b"Larkspur acme", &mut out);
+        let labels: Vec<&str> = out.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels, ["NEW", "TERM"]);
     }
 
     #[test]

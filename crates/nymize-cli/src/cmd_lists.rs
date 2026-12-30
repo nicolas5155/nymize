@@ -13,7 +13,7 @@ use nymize_core::{compile_rules, safe_hash};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
-use crate::args::{ListCommand, ListValuesArgs, RulesToggleArgs};
+use crate::args::{ListCommand, ListValuesArgs, RulesToggleArgs, TermsCommand};
 use crate::cfgfile::Target;
 use crate::error::{CliError, Result};
 use crate::io::print_json;
@@ -36,7 +36,10 @@ struct Changed {
 }
 
 pub fn safe(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
-    let (a, add) = split(cmd);
+    let (a, add) = match cmd {
+        ListCommand::Add(a) => (a, true),
+        ListCommand::Remove(a) => (a, false),
+    };
     let target = Target::choose(base, &a.scope, false)?;
     let hashes: Vec<String> = read_values(a.null)?
         .iter()
@@ -63,8 +66,11 @@ pub fn safe(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn terms(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
-    let (a, add) = split(cmd);
+pub fn terms(base: &Base, cmd: &TermsCommand) -> Result<ExitCode> {
+    let (a, add, label): (&ListValuesArgs, _, _) = match cmd {
+        TermsCommand::Add(a) => (&a.values, true, a.label.as_deref()),
+        TermsCommand::Remove(a) => (a, false, None),
+    };
     let target = Target::choose(base, &a.scope, false)?;
     let values = read_values(a.null)?;
     let case_sensitive = base
@@ -86,10 +92,19 @@ pub fn terms(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
         if add {
             let mut n = 0;
             for v in &values {
-                if !list.iter().any(|e| e.as_str().is_some_and(|e| same(e, v))) {
-                    list.push(v.as_str());
-                    n += 1;
+                if list.iter().any(|e| entry(e).is_some_and(|e| same(e, v))) {
+                    continue;
                 }
+                match label {
+                    None => list.push(v.as_str()),
+                    Some(l) => {
+                        let mut t = toml_edit::InlineTable::new();
+                        t.insert("value", v.as_str().into());
+                        t.insert("label", l.into());
+                        list.push(t);
+                    }
+                }
+                n += 1;
             }
             n
         } else {
@@ -104,6 +119,9 @@ pub fn terms(base: &Base, cmd: &ListCommand) -> Result<ExitCode> {
         if add { "added to" } else { "removed from" },
         "term",
     )?;
+    if label.is_some() && changed < values.len() && !base.global.json {
+        note("terms already in the list keep their name; to change it, remove and add them again");
+    }
     if add && target.project {
         note(
             "terms in .nymize.toml are stored as written; if the file is committed, \
@@ -142,13 +160,6 @@ pub fn rules_toggle(base: &Base, a: &RulesToggleArgs, enable: bool) -> Result<Ex
         ));
     }
     Ok(ExitCode::SUCCESS)
-}
-
-fn split(cmd: &ListCommand) -> (&ListValuesArgs, bool) {
-    match cmd {
-        ListCommand::Add(a) => (a, true),
-        ListCommand::Remove(a) => (a, false),
-    }
 }
 
 fn weakening_note() {
@@ -248,9 +259,15 @@ fn add_all(list: &mut toml_edit::Array, new: &[String]) -> usize {
     n
 }
 
+/// The value of a list entry: a string, or a term with its own label.
+fn entry(e: &toml_edit::Value) -> Option<&str> {
+    e.as_str()
+        .or_else(|| e.as_inline_table()?.get("value")?.as_str())
+}
+
 fn remove_where(list: &mut toml_edit::Array, hit: impl Fn(&str) -> bool) -> usize {
     let before = list.len();
-    list.retain(|e| !e.as_str().is_some_and(&hit));
+    list.retain(|e| !entry(e).is_some_and(&hit));
     before - list.len()
 }
 

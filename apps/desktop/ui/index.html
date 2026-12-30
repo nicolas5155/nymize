@@ -45,7 +45,12 @@
       <div class="pane-head">
         <h2>Input</h2>
         <span>
-          <button id="add-term" type="button" title="Select text nymize missed, then click: it is always hidden from now on (saved in your nymize config)">Always redact selection</button>
+          <input id="term-name" type="text" maxlength="40" placeholder="Name (optional)" title="Used in the placeholder: “project x” gives &lt;PROJECT_X_1&gt;" spellcheck="false" autocomplete="off">
+          <select id="add-term" title="Hide text that nymize missed: select it in the input first">
+            <option value="">Redact selection…</option>
+            <option value="once">This time only</option>
+            <option value="always">Always (saved in your nymize config)</option>
+          </select>
           <button id="edit" type="button" hidden>Edit</button>
           <button id="clear" type="button" title="Empty the input, output and findings to paste new text">Clear</button>
         </span>
