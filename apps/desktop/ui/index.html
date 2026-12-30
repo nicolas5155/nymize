@@ -34,6 +34,7 @@
 
   <section class="toolbar">
     <button id="open-file" type="button">Open file…</button>
+    <button id="clear" type="button" title="Empty the input, output and findings to paste new text">Clear</button>
     <span id="file" class="file muted"></span>
     <span class="spacer"></span>
     <button id="redact" type="button" class="primary" title="⌘↩">Redact</button>
@@ -44,18 +45,22 @@
     <section class="pane">
       <div class="pane-head">
         <h2>Input</h2>
-        <span>
-          <input id="term-name" type="text" maxlength="40" placeholder="Name (optional)" title="Used in the placeholder: “project x” gives &lt;PROJECT_X_1&gt;" spellcheck="false" autocomplete="off">
-          <select id="add-term" title="Hide text that nymize missed: select it in the input first">
-            <option value="">Redact selection…</option>
-            <option value="once">This time only</option>
-            <option value="always">Always (saved in your nymize config)</option>
-          </select>
-          <button id="edit" type="button" hidden>Edit</button>
-          <button id="clear" type="button" title="Empty the input, output and findings to paste new text">Clear</button>
-        </span>
+        <div class="pane-actions">
+          <button id="edit" type="button" title="Go back to editing the text" hidden>Edit</button>
+          <button id="hide-selection" type="button" aria-expanded="false" aria-controls="hide-panel" title="Hide text that nymize missed: select it in the input first">Redact selection…</button>
+          <form id="hide-panel" class="popover" hidden>
+            <p>Hide <code id="hide-text"></code> everywhere in this text.</p>
+            <label for="term-name">Name <span class="muted">(optional)</span></label>
+            <input id="term-name" type="text" maxlength="40" placeholder="project x" spellcheck="false" autocomplete="off">
+            <p class="muted hint">“project x” gives &lt;PROJECT_X_1&gt;.</p>
+            <div class="buttons">
+              <button id="hide-always" type="button" title="Also saved in your nymize config, and hidden from now on">Always</button>
+              <button id="hide-once" type="submit" class="primary">This time only</button>
+            </div>
+          </form>
+        </div>
       </div>
-      <textarea id="input" spellcheck="false" placeholder="Paste text, or drop a file here."></textarea>
+      <textarea id="input" aria-label="Input" spellcheck="false" placeholder="Paste text, or drop a file here."></textarea>
       <div id="highlight" class="text-view" hidden></div>
       <div id="big-file" class="big-file" hidden>
         <p id="big-note"></p>
@@ -65,12 +70,12 @@
     <section class="pane">
       <div class="pane-head">
         <h2>Output</h2>
-        <span>
+        <div class="pane-actions">
           <button id="copy" type="button" disabled>Copy</button>
           <button id="save" type="button" disabled>Save…</button>
-        </span>
+        </div>
       </div>
-      <textarea id="output" readonly spellcheck="false"></textarea>
+      <textarea id="output" aria-label="Output" readonly spellcheck="false" placeholder="The cleaned text appears here."></textarea>
     </section>
   </main>
 
@@ -78,6 +83,7 @@
     <h2>Findings <span id="count" class="muted"></span></h2>
     <ul id="changes" class="changes" hidden></ul>
     <ol id="findings"></ol>
+    <p id="no-findings" class="muted"></p>
   </section>
 
   <footer id="status" role="status">Ready.</footer>

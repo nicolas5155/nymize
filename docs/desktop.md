@@ -107,7 +107,7 @@ image, files), nothing changes.
     nymize config. For rules that are only noise for you. Not offered for
     your own terms: remove the term instead.
 - **Redact selection…** (from v0.5.0): select text nymize missed, such as a
-  project or customer name, then choose:
+  project or customer name, and click it. In the panel that opens, choose:
   - **This time only**: every place it occurs is replaced in this output.
     Nothing is saved to your config; it is forgotten when the input changes.
   - **Always**: also saved in `[terms]` of your nymize config and hidden from
@@ -115,7 +115,7 @@ image, files), nothing changes.
     because nymize has to find them literally; don't use this for passwords
     or keys: for a token format, create a rule with `nymize rules add`.
 
-  Type a **Name** first to choose the placeholder: `project x` gives
+  Type a **Name** there to choose the placeholder: `project x` gives
   `<PROJECT_X_1>` (letters, digits, at most 32 characters). Without one it
   is `<TERM_1>`. Select whole words: a part of a word is not replaced.
   Either way the value is kept in the encrypted vault, so **Restore** works.
@@ -189,8 +189,8 @@ On a Mac, with the dmg from the release:
    appears; Undo brings it back.
 6. Select a word in the input that was not found, **Redact selection… →
    This time only**: it is replaced as `<TERM_1>`; Undo brings it back. Do
-   it again in the highlighted view, now typing the name `project x` after
-   selecting: `<PROJECT_X_1>`. **Always** does the same and shows a "Saved
+   it again in the highlighted view, now typing the name `project x` in the
+   panel: `<PROJECT_X_1>`. **Always** does the same and shows a "Saved
    to your nymize config" line; Undo removes it.
 7. **Clear**: input, output and findings are empty and the cursor is in the
    input; paste new text and Redact works.

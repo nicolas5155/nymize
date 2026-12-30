@@ -35,7 +35,7 @@ function status(msg, isError = false) {
 }
 
 function busy(on) {
-  for (const id of ["redact", "restore", "open-file", "save-copy", "clear"]) $(id).disabled = on;
+  for (const id of ["redact", "restore", "open-file", "save-copy", "clear", "hide-selection", "hide-once", "hide-always"]) $(id).disabled = on;
 }
 
 function setOutput(text) {
@@ -95,7 +95,7 @@ function renderHighlight(text, findings) {
 }
 
 // One row per group (same rule, same value), with the Ignore actions.
-function renderFindings(findings, text = "") {
+function renderFindings(findings, text = "", none = "What nymize finds is listed here.") {
   const list = $("findings");
   list.replaceChildren();
   const groups = [];
@@ -105,6 +105,8 @@ function renderFindings(findings, text = "") {
   });
   const shown = groups.filter(Boolean);
   const n = findings.length;
+  $("no-findings").hidden = n > 0;
+  $("no-findings").textContent = none;
   $("count").textContent = n
     ? `(${n}${shown.length < n ? ` in ${shown.length} group${shown.length === 1 ? "" : "s"}` : ""})`
     : "";
@@ -121,7 +123,7 @@ function renderFindings(findings, text = "") {
     };
     cell(`sev ${f.severity}`, f.severity);
     cell("", f.category);
-    cell("", f.rule_id, "code");
+    cell("", f.rule_id, "code").title = f.rule_id;
     const result = f.skipped
       ? "ignored this time"
       : f.replacement ?? `kept (${f.action})`;
@@ -265,11 +267,30 @@ function maskText(v) {
   return v.length <= 4 ? "••••" : `${v.slice(0, 2)}…${v.slice(-2)}`;
 }
 
-async function redactSelection(always) {
+// The selected text the open panel is about.
+let toHide = "";
+
+function openHidePanel() {
   const value = selectedText().trim();
-  if (!value) return status("Select the text nymize missed first, then choose “Redact selection”.");
+  if (!value) return status("Select the text nymize missed first, then click “Redact selection”.");
   if (value.includes("\n")) return status("Select text on one line.", true);
   if (value.length < 2 || value.length > 200) return status("Select 2 to 200 characters.", true);
+  toHide = value;
+  $("hide-text").textContent = value.length > 40 ? `${value.slice(0, 39)}…` : value;
+  $("term-name").value = "";
+  $("hide-panel").hidden = false;
+  $("hide-selection").setAttribute("aria-expanded", "true");
+  $("term-name").focus();
+}
+
+function closeHidePanel() {
+  $("hide-panel").hidden = true;
+  $("hide-selection").setAttribute("aria-expanded", "false");
+}
+
+// Stays open on an error, such as a name that cannot be used.
+async function redactSelection(always) {
+  const value = toHide;
   const term = { value, name: $("term-name").value };
   const before = once;
   try {
@@ -277,6 +298,7 @@ async function redactSelection(always) {
       const c = await invoke("set_term", { term, add: true });
       if (c.changed === 0) {
         // Already a term (maybe added by hand): nothing to undo here.
+        closeHidePanel();
         status("That text is already always redacted. To rename it, remove it first (Undo, or [terms] in your nymize config).");
         return;
       }
@@ -290,7 +312,7 @@ async function redactSelection(always) {
       once = before;
       return;
     }
-    $("term-name").value = "";
+    closeHidePanel();
     renderChanges();
     const hidden = last.findings.some(
       (f) => f.replacement && !f.skipped && last.text.slice(f.start, f.end).toLowerCase().includes(value.toLowerCase()),
@@ -328,7 +350,7 @@ async function redact() {
     const r = await invoke("redact_text", { text, cwd: cwd(), skip, once });
     last = { text, findings: r.findings };
     setOutput(r.output);
-    renderFindings(r.findings, text);
+    renderFindings(r.findings, text, "No secrets or personal data found.");
     renderHighlight(text, r.findings);
     const ignored = r.findings.filter((f) => f.skipped).length;
     const kept = r.findings.filter((f) => !f.replacement).length;
@@ -375,7 +397,8 @@ async function openPath(path) {
     const view = await invoke("open_file", { path });
     file = view;
     forgetRun();
-    $("file").textContent = view.path;
+    $("file").textContent = view.name;
+    $("file").title = view.path;
     setOutput("");
     renderFindings([]);
     $("big-file").hidden = true;
@@ -397,9 +420,10 @@ async function openPath(path) {
 function clearAll() {
   file = null;
   forgetRun();
-  $("term-name").value = "";
+  closeHidePanel();
   input.value = "";
   $("file").textContent = "";
+  $("file").title = "";
   $("big-file").hidden = true;
   highlight.replaceChildren();
   setOutput("");
@@ -411,7 +435,7 @@ function clearAll() {
 
 async function loadSettings() {
   const s = await invoke("get_settings");
-  $("version").textContent = s.version;
+  $("version").textContent = s.version.replace(/^nymize /, "v");
   const level = $("level");
   for (const l of s.levels) {
     const o = document.createElement("option");
@@ -425,18 +449,28 @@ async function loadSettings() {
 }
 
 function showProject(p) {
-  $("project").textContent = p ?? "none (global vault)";
+  // Cut at the start, so the folder itself stays visible (right-to-left in
+  // app.css); the mark keeps the slashes in place.
+  $("project").textContent = p ? `\u200e${p}` : "none (global vault)";
   $("project").title = p ?? "";
+  $("clear-project").hidden = !p;
 }
 
 function wire() {
   $("redact").addEventListener("click", redact);
   $("restore").addEventListener("click", restore);
   $("edit").addEventListener("click", showEditor);
-  $("add-term").addEventListener("change", (e) => {
-    const choice = e.target.value;
-    e.target.value = "";
-    redactSelection(choice === "always");
+  $("hide-selection").addEventListener("click", () => {
+    if ($("hide-panel").hidden) openHidePanel();
+    else closeHidePanel();
+  });
+  $("hide-panel").addEventListener("submit", (e) => {
+    e.preventDefault();
+    redactSelection(false);
+  });
+  $("hide-always").addEventListener("click", () => redactSelection(true));
+  document.addEventListener("mousedown", (e) => {
+    if (!$("hide-panel").contains(e.target) && !$("hide-selection").contains(e.target)) closeHidePanel();
   });
   document.addEventListener("selectionchange", rememberSelection);
   $("clear").addEventListener("click", clearAll);
@@ -444,6 +478,7 @@ function wire() {
     forgetRun();
   });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeHidePanel();
     if (e.metaKey && e.key === "Enter") {
       e.preventDefault();
       redact();
@@ -520,4 +555,5 @@ function wire() {
 }
 
 wire();
+renderFindings([]);
 loadSettings().catch((e) => status(String(e), true));
