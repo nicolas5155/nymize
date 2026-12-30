@@ -115,10 +115,23 @@ image, files), nothing changes.
     because nymize has to find them literally; don't use this for passwords
     or keys: for a token format, create a rule with `nymize rules add`.
 
-  Type a **Name** there to choose the placeholder: `project x` gives
-  `<PROJECT_X_1>` (letters, digits, at most 32 characters). Without one it
-  is `<TERM_1>`. Select whole words: a part of a word is not replaced.
-  Either way the value is kept in the encrypted vault, so **Restore** works.
+  Type something in **Replace with** to choose the placeholder: `project x`
+  gives `<PROJECT_X_1>` (letters, digits, at most 32 characters). Without it
+  you get `<TERM_1>`. The value is kept in the encrypted vault, so
+  **Restore** works. Select whole words: a part of a word is not replaced.
+
+  Tick **Exactly as typed, without < >** to put your text there as it is,
+  for example `the client`. This works only with **This time only**.
+- **Your own text for a finding** (from v0.5.0): click the replacement in
+  its row, type another text and press Return or **Apply**. It is used for
+  every occurrence of that value in this output, also for a value that was
+  only a warning. Apply an empty field to go back to the default; Esc
+  cancels. Nothing is saved, and it is forgotten when the input changes.
+
+  **Restore cannot bring back a value replaced with your own text**: only
+  placeholders can be recognised in an answer. The status line says how many
+  there are. A text that contains the value, or looks like a placeholder
+  (`<EMAIL_1>`), is refused.
 - Changes saved to your config, and text redacted this time only, are
   listed above the findings with **Undo** while the window is open. Later, use `nymize safe remove`,
   `nymize terms remove` or `nymize rules enable` (see
@@ -189,9 +202,11 @@ On a Mac, with the dmg from the release:
    appears; Undo brings it back.
 6. Select a word in the input that was not found, **Redact selection… →
    This time only**: it is replaced as `<TERM_1>`; Undo brings it back. Do
-   it again in the highlighted view, now typing the name `project x` in the
+   it again in the highlighted view, now typing `project x` in the
    panel: `<PROJECT_X_1>`. **Always** does the same and shows a "Saved
    to your nymize config" line; Undo removes it.
+   Click the replacement in a finding, type `the client`, Return: the output
+   has that text; apply an empty field and the placeholder is back.
 7. **Clear**: input, output and findings are empty and the cursor is in the
    input; paste new text and Redact works.
 8. Drop a file from a folder with a `.nymize.toml` that sets

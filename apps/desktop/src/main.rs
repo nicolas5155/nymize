@@ -27,7 +27,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::cli::{Cli, ListChange, Opts, Redaction, Restoration, Skip, Term};
+use crate::cli::{Cli, Custom, ListChange, Opts, Redaction, Restoration, Skip, Term};
 use crate::clipboard::Clipboard;
 use crate::settings::{LEVELS, Settings};
 
@@ -114,7 +114,7 @@ fn run_clipboard_action(state: &AppState, action: ClipAction) -> Result<(String,
     let opts = state.opts(None);
     match action {
         ClipAction::Redact => {
-            let r = cli.redact(&text, &opts, &[], &[])?;
+            let r = cli.redact(&text, &opts, &[], &[], &[])?;
             if r.output != text {
                 state.clipboard.write(&r.output)?;
             }
@@ -243,10 +243,12 @@ async fn redact_text(
     cwd: Option<String>,
     skip: Option<Vec<Skip>>,
     once: Option<Vec<Term>>,
+    custom: Option<Vec<Custom>>,
 ) -> Result<Redaction, String> {
     let (cli, opts) = (state.cli()?, state.opts(cwd));
     let (skip, once) = (skip.unwrap_or_default(), once.unwrap_or_default());
-    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts, &skip, &once))
+    let custom = custom.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || cli.redact(&text, &opts, &skip, &once, &custom))
         .await
         .map_err(|e| e.to_string())?
 }

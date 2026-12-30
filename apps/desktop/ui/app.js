@@ -20,6 +20,9 @@ let skip = [];
 // Text hidden in this run only ("Redact selection → This time only"): the
 // text and an optional name. Cleared when the input changes.
 let once = [];
+// The user's own texts instead of placeholders, in this run only: rule id,
+// exact value and text. Cleared when the input changes.
+let custom = [];
 // The last selection in the highlighted view: using the name field or the
 // menu can clear the window's own selection.
 let marked = "";
@@ -36,6 +39,7 @@ function status(msg, isError = false) {
 
 function busy(on) {
   for (const id of ["redact", "restore", "open-file", "save-copy", "clear", "hide-selection", "hide-once", "hide-always"]) $(id).disabled = on;
+  if (!on) showExact();
 }
 
 function setOutput(text) {
@@ -127,11 +131,16 @@ function renderFindings(findings, text = "", none = "What nymize finds is listed
     const result = f.skipped
       ? "ignored this time"
       : f.replacement ?? `kept (${f.action})`;
-    cell("", `${f.preview} → ${result}`, "code");
+    const value = text.slice(f.start, f.end);
+    const change = cell("result", "");
+    const preview = document.createElement("code");
+    preview.textContent = `${f.preview} →`;
+    change.append(preview);
+    if (f.skipped) change.append(result);
+    else change.append(replacementButton(f, value, result, change));
     cell("muted", g.indices.length > 1 ? `×${g.indices.length}` : f.line ? `line ${f.line}` : "");
     const actions = cell("actions", "");
     actions.addEventListener("click", (e) => e.stopPropagation());
-    const value = text.slice(f.start, f.end);
     if (f.skipped) {
       const undo = document.createElement("button");
       undo.type = "button";
@@ -152,6 +161,65 @@ function renderFindings(findings, text = "", none = "What nymize finds is listed
     });
     list.append(li);
   }
+}
+
+// The replacement of a finding. Click it to type another text.
+function replacementButton(f, value, label, cell) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "replacement";
+  b.classList.toggle("custom", f.custom);
+  b.textContent = label;
+  b.title = f.custom
+    ? "Your own text (Restore cannot bring the value back). Click to change it"
+    : "Click to use your own text instead";
+  b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    editReplacement(f, value, cell);
+  });
+  return b;
+}
+
+function editReplacement(f, value, cell) {
+  const before = [...cell.childNodes];
+  const form = document.createElement("form");
+  form.className = "own-text";
+  const field = document.createElement("input");
+  field.type = "text";
+  field.maxLength = 200;
+  field.spellcheck = false;
+  field.value = f.custom ? f.replacement : "";
+  field.placeholder = f.custom ? "empty: back to default" : "your own text";
+  field.setAttribute("aria-label", "Replace with");
+  const ok = document.createElement("button");
+  ok.type = "submit";
+  ok.textContent = "Apply";
+  form.append(field, ok);
+  form.addEventListener("click", (e) => e.stopPropagation());
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") cell.replaceChildren(...before);
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    setCustom(f.rule_id, value, field.value.trim());
+  });
+  cell.replaceChildren(form);
+  field.focus();
+  field.select();
+}
+
+// Terms are found in any case, so their texts apply to any case too.
+function sameValue(c, rule_id, value) {
+  if (c.rule_id !== rule_id) return false;
+  return c.value === value || (rule_id === "term" && c.value.toLowerCase() === value.toLowerCase());
+}
+
+// Uses `text` for a value in this run; empty goes back to the default.
+async function setCustom(rule_id, value, text) {
+  const before = custom;
+  custom = custom.filter((c) => !sameValue(c, rule_id, value));
+  if (text) custom.push({ rule_id, value, text });
+  if (!(await redact())) custom = before;
 }
 
 function ignoreMenu(f, value, count) {
@@ -199,6 +267,7 @@ function ignoreMenu(f, value, count) {
 function forgetRun() {
   skip = [];
   once = [];
+  custom = [];
   last = null;
   renderChanges();
 }
@@ -217,6 +286,7 @@ function renderChanges() {
     text: `This time only: redact “${maskText(t.value)}”`,
     undo: () => {
       once = once.filter((o) => o !== t);
+      custom = custom.filter((c) => !sameValue(c, "term", t.value));
     },
   }));
   const saved = changes.map((c) => ({
@@ -278,9 +348,21 @@ function openHidePanel() {
   toHide = value;
   $("hide-text").textContent = value.length > 40 ? `${value.slice(0, 39)}…` : value;
   $("term-name").value = "";
+  $("term-exact").checked = false;
+  showExact();
   $("hide-panel").hidden = false;
   $("hide-selection").setAttribute("aria-expanded", "true");
   $("term-name").focus();
+}
+
+// Terms saved for good always get a placeholder, so only "This time only"
+// can use the text as typed.
+function showExact() {
+  const exact = $("term-exact").checked;
+  $("hide-always").disabled = exact;
+  $("term-hint").textContent = exact
+    ? "This time only. Restore cannot bring the original back."
+    : "“project x” gives <PROJECT_X_1>, which Restore can bring back.";
 }
 
 function closeHidePanel() {
@@ -291,8 +373,12 @@ function closeHidePanel() {
 // Stays open on an error, such as a name that cannot be used.
 async function redactSelection(always) {
   const value = toHide;
-  const term = { value, name: $("term-name").value };
+  const typed = $("term-name").value.trim();
+  const exact = !always && $("term-exact").checked;
+  if (exact && !typed) return status("Type the text to use instead.", true);
+  const term = { value, name: exact ? null : typed };
   const before = once;
+  const customBefore = custom;
   try {
     if (always) {
       const c = await invoke("set_term", { term, add: true });
@@ -307,9 +393,12 @@ async function redactSelection(always) {
       );
     } else {
       once = [...once.filter((t) => t.value !== value), term];
+      custom = custom.filter((c) => !sameValue(c, "term", value));
+      if (exact) custom.push({ rule_id: "term", value, text: typed });
     }
     if (!(await redact())) {
       once = before;
+      custom = customBefore;
       return;
     }
     closeHidePanel();
@@ -317,8 +406,12 @@ async function redactSelection(always) {
     const hidden = last.findings.some(
       (f) => f.replacement && !f.skipped && last.text.slice(f.start, f.end).toLowerCase().includes(value.toLowerCase()),
     );
+    if (hidden && exact && !last.findings.some((f) => f.custom && f.replacement === typed)) {
+      status("It was replaced as part of a longer value. Click that replacement under Findings to change it.");
+    }
     if (!hidden) {
       once = before;
+      custom = customBefore;
       renderChanges();
       status("That text was not replaced. Select whole words, and check that it is not on your ignore list.", true);
     }
@@ -347,19 +440,21 @@ async function redact() {
   busy(true);
   status("Redacting…");
   try {
-    const r = await invoke("redact_text", { text, cwd: cwd(), skip, once });
+    const r = await invoke("redact_text", { text, cwd: cwd(), skip, once, custom });
     last = { text, findings: r.findings };
     setOutput(r.output);
     renderFindings(r.findings, text, "No secrets or personal data found.");
     renderHighlight(text, r.findings);
     const ignored = r.findings.filter((f) => f.skipped).length;
     const kept = r.findings.filter((f) => !f.replacement).length;
+    const own = r.findings.filter((f) => f.custom && !f.skipped).length;
     status(
       r.findings.length === 0
         ? "No secrets or personal data found."
         : `${r.replaced} value(s) replaced` +
           (ignored ? `, ${ignored} ignored this time` : "") +
           (kept ? `, ${kept} kept as warnings` : "") +
+          (own ? `, ${own} with your own text (Restore cannot bring ${own === 1 ? "it" : "them"} back)` : "") +
           (r.vault ? ` · vault ${r.vault.slice(0, 12)}` : " · vault off"),
     );
     return true;
@@ -468,6 +563,7 @@ function wire() {
     e.preventDefault();
     redactSelection(false);
   });
+  $("term-exact").addEventListener("change", showExact);
   $("hide-always").addEventListener("click", () => redactSelection(true));
   document.addEventListener("mousedown", (e) => {
     if (!$("hide-panel").contains(e.target) && !$("hide-selection").contains(e.target)) closeHidePanel();

@@ -45,6 +45,8 @@ pub struct FindingView {
     pub group: usize,
     /// Left as it is in this run (the user chose "Ignore this time").
     pub skipped: bool,
+    /// `replacement` is the user's own text (it cannot be restored).
+    pub custom: bool,
 }
 
 /// A value to leave as it is in one run: the rule that found it and the
@@ -93,6 +95,62 @@ fn label_from(name: &str) -> Result<String, String> {
     Ok(label)
 }
 
+/// The user's own text to put in place of a value in one run, instead of
+/// its placeholder: the rule that found it and the exact value.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct Custom {
+    pub rule_id: String,
+    pub value: String,
+    pub text: String,
+}
+
+impl Custom {
+    fn check(&self) -> Result<(), String> {
+        if self.text.trim().is_empty() {
+            return Err("type the text to use instead".into());
+        }
+        if self
+            .text
+            .to_lowercase()
+            .contains(&self.value.to_lowercase())
+        {
+            return Err("the new text contains the value it should hide".into());
+        }
+        if has_placeholder(&self.text) {
+            return Err(
+                "the new text looks like a placeholder: Restore would put another value there"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+
+    fn applies_to(&self, rule_id: &str, value: &str) -> bool {
+        self.rule_id == rule_id
+            && (self.value == value
+                // Terms are found in any case.
+                || rule_id == "term" && self.value.eq_ignore_ascii_case(value))
+    }
+}
+
+/// Whether `text` contains something like `<EMAIL_1>`.
+fn has_placeholder(text: &str) -> bool {
+    text.split('<').skip(1).any(|rest| {
+        let Some((inner, _)) = rest.split_once('>') else {
+            return false;
+        };
+        let Some((label, n)) = inner.rsplit_once('_') else {
+            return false;
+        };
+        label.starts_with(|c: char| c.is_ascii_uppercase())
+            && label
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            && !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_digit())
+    })
+}
+
 /// What a `nymize safe|terms|rules` change did.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ListChange {
@@ -122,7 +180,6 @@ struct RedactDoc {
     version: u32,
     output: String,
     findings: Vec<RedactFinding>,
-    summary: Summary,
     vault: Option<String>,
 }
 
@@ -137,11 +194,6 @@ struct RedactFinding {
     line: Option<u64>,
     start: usize,
     end: usize,
-}
-
-#[derive(Deserialize)]
-struct Summary {
-    replaced: u64,
 }
 
 #[derive(Deserialize)]
@@ -188,14 +240,17 @@ impl Cli {
 
     /// Redacts `text` as the CLI would for an AI tool (`--client agent`).
     /// Findings matching `skip` are left as they are in the output; `once`
-    /// is hidden in this run only.
+    /// is hidden in this run only; `custom` texts take the place of
+    /// placeholders (and of values that would only get a warning).
     pub fn redact(
         &self,
         text: &str,
         opts: &Opts,
         skip: &[Skip],
         once: &[Term],
+        custom: &[Custom],
     ) -> Result<Redaction, String> {
+        custom.iter().try_for_each(Custom::check)?;
         let mut args = vec!["--json", "--client", "agent"];
         let mut stdin = Vec::new();
         if !once.is_empty() {
@@ -228,8 +283,18 @@ impl Cli {
                     .any(|s| s.rule_id == f.rule_id && s.value == value(f))
             })
             .collect();
-        let output = if skipped.contains(&true) {
-            rebuild(text, &doc.findings, &skipped)?
+        let own: Vec<Option<&str>> = doc
+            .findings
+            .iter()
+            .map(|f| {
+                custom
+                    .iter()
+                    .find(|c| c.applies_to(&f.rule_id, value(f)))
+                    .map(|c| c.text.as_str())
+            })
+            .collect();
+        let output = if skipped.contains(&true) || own.iter().any(Option::is_some) {
+            rebuild(text, &doc.findings, &skipped, &own)?
         } else {
             doc.output
         };
@@ -252,19 +317,20 @@ impl Cli {
             .findings
             .into_iter()
             .zip(utf16.chunks(2))
-            .zip(group.into_iter().zip(skipped))
-            .map(|((f, o), (group, skipped))| FindingView {
+            .zip(group.into_iter().zip(skipped).zip(own))
+            .map(|((f, o), ((group, skipped), own))| FindingView {
                 rule_id: f.rule_id,
                 category: f.category,
                 severity: f.severity,
                 action: f.action,
                 preview: f.preview,
-                replacement: f.replacement,
+                replacement: own.map(str::to_owned).or(f.replacement),
                 line: f.line,
                 start: o[0],
                 end: o[1],
                 group,
                 skipped,
+                custom: own.is_some(),
             })
             .collect();
         let replaced = findings
@@ -274,11 +340,7 @@ impl Cli {
         Ok(Redaction {
             output,
             findings,
-            replaced: if skip.is_empty() {
-                doc.summary.replaced
-            } else {
-                replaced
-            },
+            replaced,
             vault: doc.vault,
         })
     }
@@ -416,17 +478,22 @@ fn parse_change(out: &[u8]) -> Result<ListChange, String> {
 }
 
 /// The cleaned text with the `skipped` findings left as they are: every
-/// other replaced finding gets its replacement (the CLI's own output is
-/// exactly this with nothing skipped). Spans are byte offsets into `text`
+/// other finding gets the user's `own` text or its replacement (the CLI's
+/// own output is exactly this with nothing skipped and no own text). Spans are byte offsets into `text`
 /// and do not overlap.
-fn rebuild(text: &str, findings: &[RedactFinding], skipped: &[bool]) -> Result<String, String> {
+fn rebuild(
+    text: &str,
+    findings: &[RedactFinding],
+    skipped: &[bool],
+    own: &[Option<&str>],
+) -> Result<String, String> {
     let mut order: Vec<usize> = (0..findings.len()).collect();
     order.sort_by_key(|&i| findings[i].start);
     let mut out = String::with_capacity(text.len());
     let mut pos = 0;
     for i in order {
         let f = &findings[i];
-        let Some(r) = f.replacement.as_deref().filter(|_| !skipped[i]) else {
+        let Some(r) = own[i].or(f.replacement.as_deref()).filter(|_| !skipped[i]) else {
             continue;
         };
         let (Some(before), true) = (text.get(pos..f.start), f.end <= text.len()) else {
@@ -526,6 +593,7 @@ mod tests {
             end: 1,
             group: 0,
             skipped: false,
+            custom: false,
         }
     }
 
@@ -583,7 +651,7 @@ JSON"#,
             cwd: d.path().into(),
             level: Some("strict".into()),
         };
-        let r = cli.redact("é abc123\n", &opts, &[], &[]).unwrap();
+        let r = cli.redact("é abc123\n", &opts, &[], &[], &[]).unwrap();
         assert_eq!(r.output, "é <SECRET_1>\n");
         assert_eq!(r.replaced, 1);
         assert_eq!(r.vault.as_deref(), Some("global"));
@@ -619,7 +687,7 @@ JSON"#,
         let d = tempfile::tempdir().unwrap();
         let cli = three_findings(d.path());
         let text = "aaa bbb aaa";
-        let r = cli.redact(text, &Opts::default(), &[], &[]).unwrap();
+        let r = cli.redact(text, &Opts::default(), &[], &[], &[]).unwrap();
         let groups: Vec<usize> = r.findings.iter().map(|f| f.group).collect();
         assert_eq!(groups, [0, 1, 0]);
         assert_eq!(r.output, "<E_1> <E_2> <E_1>");
@@ -628,7 +696,7 @@ JSON"#,
             rule_id: "pii.email".into(),
             value: "aaa".into(),
         }];
-        let r = cli.redact(text, &Opts::default(), &skip, &[]).unwrap();
+        let r = cli.redact(text, &Opts::default(), &skip, &[], &[]).unwrap();
         assert_eq!(r.output, "aaa <E_2> aaa");
         assert_eq!(r.replaced, 1);
         let skipped: Vec<bool> = r.findings.iter().map(|f| f.skipped).collect();
@@ -639,11 +707,48 @@ JSON"#,
             value: "aaa".into(),
         }];
         assert_eq!(
-            cli.redact(text, &Opts::default(), &other, &[])
+            cli.redact(text, &Opts::default(), &other, &[], &[])
                 .unwrap()
                 .replaced,
             3
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn own_text_takes_the_place_of_placeholders() {
+        let d = tempfile::tempdir().unwrap();
+        let cli = three_findings(d.path());
+        let own = |rule: &str, value: &str, text: &str| Custom {
+            rule_id: rule.into(),
+            value: value.into(),
+            text: text.into(),
+        };
+        let run =
+            |c: &[Custom], skip: &[Skip]| cli.redact("aaa bbb aaa", &Opts::default(), skip, &[], c);
+        let r = run(&[own("pii.email", "aaa", "the client")], &[]).unwrap();
+        assert_eq!(r.output, "the client <E_2> the client");
+        assert_eq!(r.replaced, 3);
+        assert_eq!(r.findings[0].replacement.as_deref(), Some("the client"));
+        let custom: Vec<bool> = r.findings.iter().map(|f| f.custom).collect();
+        assert_eq!(custom, [true, false, true]);
+        // Another rule or case does not match; ignoring wins.
+        for c in [own("pii.phone", "aaa", "x"), own("pii.email", "AAA", "x")] {
+            assert_eq!(run(&[c], &[]).unwrap().output, "<E_1> <E_2> <E_1>");
+        }
+        let skip = [Skip {
+            rule_id: "pii.email".into(),
+            value: "aaa".into(),
+        }];
+        let r = run(&[own("pii.email", "aaa", "x")], &skip).unwrap();
+        assert_eq!(r.output, "aaa <E_2> aaa");
+        assert!(own("term", "Larkspur", "x").applies_to("term", "LARKSPUR"));
+        for bad in [" ", "my AAA", "see <EMAIL_12>", "<A_B_1>"] {
+            assert!(run(&[own("pii.email", "aaa", bad)], &[]).is_err(), "{bad}");
+        }
+        for ok in ["<client>", "a < b_1 > c", "<EMAIL>", "<email_1>"] {
+            assert!(run(&[own("pii.email", "aaa", ok)], &[]).is_ok(), "{ok}");
+        }
     }
 
     #[test]
@@ -662,14 +767,14 @@ JSON"#,
         // Unsorted, with a kept (warn) finding in between.
         let fs = [f(7, 10, Some("<B>")), f(0, 2, Some("<A>")), f(4, 6, None)];
         assert_eq!(
-            rebuild("é1 xy zzz!", &fs, &[false; 3]).unwrap(),
+            rebuild("é1 xy zzz!", &fs, &[false; 3], &[None; 3]).unwrap(),
             "<A>1 xy <B>!"
         );
         assert_eq!(
-            rebuild("é1 xy zzz!", &fs, &[true, false, false]).unwrap(),
+            rebuild("é1 xy zzz!", &fs, &[true, false, false], &[None; 3]).unwrap(),
             "<A>1 xy zzz!"
         );
-        assert!(rebuild("short", &[f(2, 40, Some("<X>"))], &[false]).is_err());
+        assert!(rebuild("short", &[f(2, 40, Some("<X>"))], &[false], &[None]).is_err());
     }
 
     #[test]
@@ -709,7 +814,8 @@ JSON"#,
                 name: None,
             },
         ];
-        cli.redact("text\n", &Opts::default(), &[], &once).unwrap();
+        cli.redact("text\n", &Opts::default(), &[], &once, &[])
+            .unwrap();
         assert_eq!(
             std::fs::read_to_string(&args).unwrap(),
             "--json\n--client\nagent\n--extra-terms\n"
@@ -790,7 +896,9 @@ JSON"#,
     fn errors_carry_the_cli_message() {
         let d = tempfile::tempdir().unwrap();
         let cli = fake(d.path(), "echo 'nymize: vault key: locked' >&2; exit 5");
-        let e = cli.redact("x", &Opts::default(), &[], &[]).unwrap_err();
+        let e = cli
+            .redact("x", &Opts::default(), &[], &[], &[])
+            .unwrap_err();
         assert_eq!(e, "nymize: vault key: locked");
         let cli = fake(d.path(), "exit 4");
         assert!(
@@ -800,7 +908,7 @@ JSON"#,
         );
         let cli = fake(d.path(), "echo not json");
         assert!(
-            cli.redact("x", &Opts::default(), &[], &[])
+            cli.redact("x", &Opts::default(), &[], &[], &[])
                 .unwrap_err()
                 .contains("unexpected output")
         );

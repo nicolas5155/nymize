@@ -102,7 +102,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   outline-offset: 1px;
 }
 [hidden] { display: none !important; }
-#term-name {
+#term-name, .own-text input {
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -168,7 +168,8 @@ mark.active { outline: 2px solid var(--accent); }
 .popover p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .popover code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
 .popover label { display: block; margin-bottom: 4px; }
-.popover .hint { margin: 4px 0 14px; font-size: 12px; }
+.popover .hint { margin: 6px 0 14px; min-height: 36px; font-size: 12px; }
+.popover .check { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
 .popover .buttons { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* As high as its rows, up to a third of the window. */
@@ -192,6 +193,22 @@ mark.active { outline: 2px solid var(--accent); }
   .findings ol li > :nth-child(2) { display: none; }
 }
 .findings code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+/* The replacement in a finding: click to type your own text. */
+.findings .replacement {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 12px ui-monospace, "SF Mono", Menlo, monospace;
+}
+.findings .replacement.custom { border-color: var(--accent); }
+.findings ol li > .result { display: flex; align-items: center; gap: 6px; padding: 3px; }
+.result > code { flex: none; }
+.own-text { display: flex; flex: 1; gap: 6px; min-width: 0; }
+.own-text input, .own-text button { height: 24px; }
+.own-text input { flex: 1; min-width: 0; }
 .sev { font-weight: 600; text-transform: capitalize; }
 .sev.critical { color: var(--critical); }
 .sev.high { color: var(--high); }

@@ -50,9 +50,10 @@
           <button id="hide-selection" type="button" aria-expanded="false" aria-controls="hide-panel" title="Hide text that nymize missed: select it in the input first">Redact selection…</button>
           <form id="hide-panel" class="popover" hidden>
             <p>Hide <code id="hide-text"></code> everywhere in this text.</p>
-            <label for="term-name">Name <span class="muted">(optional)</span></label>
-            <input id="term-name" type="text" maxlength="40" placeholder="project x" spellcheck="false" autocomplete="off">
-            <p class="muted hint">“project x” gives &lt;PROJECT_X_1&gt;.</p>
+            <label for="term-name">Replace with <span class="muted">(optional)</span></label>
+            <input id="term-name" type="text" maxlength="200" placeholder="project x" spellcheck="false" autocomplete="off">
+            <label class="check"><input id="term-exact" type="checkbox"> Exactly as typed, without &lt; &gt;</label>
+            <p id="term-hint" class="muted hint"></p>
             <div class="buttons">
               <button id="hide-always" type="button" title="Also saved in your nymize config, and hidden from now on">Always</button>
               <button id="hide-once" type="submit" class="primary">This time only</button>

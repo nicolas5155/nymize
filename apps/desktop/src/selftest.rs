@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use crate::cli::{Cli, Opts, Term};
+use crate::cli::{Cli, Custom, Opts, Term};
 
 pub fn run() -> i32 {
     let mut err = std::io::stderr().lock();
@@ -41,7 +41,7 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
         cwd: dir.to_path_buf(),
         level: None,
     };
-    let r = cli.redact(&text, &opts, &[], &[])?;
+    let r = cli.redact(&text, &opts, &[], &[], &[])?;
     if r.output.contains(&password) || r.replaced < 2 {
         return Err(format!("redaction kept a value ({} replaced)", r.replaced));
     }
@@ -58,12 +58,22 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     };
     let text = format!("{mail} works on {}\n", term.value);
     // Hide the term in one run only.
-    let r = cli.redact(&text, &opts, &[], std::slice::from_ref(&term))?;
+    let r = cli.redact(&text, &opts, &[], std::slice::from_ref(&term), &[])?;
     if !r.output.contains("<PROJECT_X_1>") || r.output.contains(&term.value) {
         return Err("redacting a selection once did not apply".into());
     }
+    // The same with the user's own text instead of a placeholder.
+    let own = Custom {
+        rule_id: "term".into(),
+        value: term.value.clone(),
+        text: "the client".into(),
+    };
+    let r = cli.redact(&text, &opts, &[], std::slice::from_ref(&term), &[own])?;
+    if !r.output.ends_with(" works on the client\n") {
+        return Err("replacing a selection with own text did not apply".into());
+    }
     if !cli
-        .redact(&text, &opts, &[], &[])?
+        .redact(&text, &opts, &[], &[], &[])?
         .output
         .contains(&term.value)
     {
@@ -71,13 +81,13 @@ fn check_in(dir: &std::path::Path) -> Result<String, String> {
     }
     cli.safe(std::slice::from_ref(&mail), true, &opts)?;
     cli.term(&term, true, &opts)?;
-    let r = cli.redact(&text, &opts, &[], &[])?;
+    let r = cli.redact(&text, &opts, &[], &[], &[])?;
     if !r.output.contains(&mail) || !r.output.contains("<PROJECT_X_1>") {
         return Err("the safe value or the term did not apply".into());
     }
     cli.safe(std::slice::from_ref(&mail), false, &opts)?;
     cli.term(&term, false, &opts)?;
-    let r = cli.redact(&text, &opts, &[], &[])?;
+    let r = cli.redact(&text, &opts, &[], &[], &[])?;
     if r.output.contains(&mail) || !r.output.contains(&term.value) {
         return Err("removing the safe value or the term did not apply".into());
     }
